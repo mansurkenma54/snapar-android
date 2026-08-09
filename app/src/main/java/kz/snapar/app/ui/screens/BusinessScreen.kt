@@ -17,11 +17,13 @@ import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.outlined.ArrowBack
+import androidx.compose.material.icons.outlined.Info
 import androidx.compose.material.icons.outlined.LocationOn
 import androidx.compose.material.icons.outlined.Payments
 import androidx.compose.material.icons.outlined.People
@@ -93,6 +95,7 @@ fun BusinessScreen(state: SnaparState, onBack: () -> Unit) {
 
     var visible by remember { mutableStateOf(false) }
     LaunchedEffect(Unit) { visible = true }
+    LaunchedEffect(Unit) { state.refreshVenues() }
 
     Scaffold(
         snackbarHost = { SnackbarHost(snackbar) },
@@ -109,6 +112,30 @@ fun BusinessScreen(state: SnaparState, onBack: () -> Unit) {
             Modifier.fillMaxSize().padding(padding).verticalScroll(rememberScrollState()).padding(18.dp),
             verticalArrangement = Arrangement.spacedBy(18.dp),
         ) {
+            if (state.accountType != "business") {
+                Card(
+                    colors = CardDefaults.cardColors(containerColor = SnaparGold.copy(alpha = 0.12f)),
+                    shape = RoundedCornerShape(16.dp),
+                ) {
+                    Row(
+                        Modifier.fillMaxWidth().padding(14.dp),
+                        verticalAlignment = Alignment.CenterVertically,
+                    ) {
+                        Icon(Icons.Outlined.Info, null, tint = SnaparGold)
+                        Spacer(Modifier.width(10.dp))
+                        Text(
+                            businessLocal(
+                                language,
+                                "Бұл бөлім бизнес аккаунтқа арналған — Профильде ауыстырыңыз",
+                                "Этот раздел для бизнес-аккаунта — переключитесь в Профиле",
+                                "This section is for business accounts — switch in Profile",
+                            ),
+                            color = MaterialTheme.colorScheme.onSurface,
+                            style = MaterialTheme.typography.bodyMedium,
+                        )
+                    }
+                }
+            }
             AnimatedVisibility(
                 visible = visible,
                 enter = fadeIn(tween(380, easing = FastOutSlowInEasing)) +
@@ -194,6 +221,7 @@ fun BusinessScreen(state: SnaparState, onBack: () -> Unit) {
                                 address = address.trim(),
                                 averagePrice = price.toIntOrNull() ?: 0,
                                 description = description.trim(),
+                                status = state.venues.firstOrNull { it.id == editingId }?.status ?: "review",
                                 imageUri = imageUri,
                             ),
                         )
@@ -239,8 +267,16 @@ fun BusinessScreen(state: SnaparState, onBack: () -> Unit) {
                             Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween) {
                                 Text(venue.name, fontWeight = FontWeight.Bold, color = MaterialTheme.colorScheme.onSurface)
                                 Text(
-                                    businessLocal(language, "Тексерілуде", "На проверке", "In review"),
-                                    color = SnaparPrimary,
+                                    when (venue.status) {
+                                        "approved" -> businessLocal(language, "Мақұлданды", "Одобрено", "Approved")
+                                        "rejected" -> businessLocal(language, "Қабылданбады", "Отклонено", "Rejected")
+                                        else -> businessLocal(language, "Тексерілуде", "На проверке", "In review")
+                                    },
+                                    color = when (venue.status) {
+                                        "approved" -> SnaparTurquoise
+                                        "rejected" -> MaterialTheme.colorScheme.error
+                                        else -> SnaparPrimary
+                                    },
                                 )
                             }
                             Text(venue.category, color = MaterialTheme.colorScheme.onSurfaceVariant)

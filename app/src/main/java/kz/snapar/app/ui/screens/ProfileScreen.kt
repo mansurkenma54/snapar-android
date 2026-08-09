@@ -50,6 +50,7 @@ import androidx.compose.material3.FilterChipDefaults
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
 import androidx.compose.material3.MaterialTheme
+import androidx.compose.material3.OutlinedButton
 import androidx.compose.material3.OutlinedTextField
 import androidx.compose.material3.OutlinedTextFieldDefaults
 import androidx.compose.material3.Switch
@@ -66,6 +67,7 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.layout.ContentScale
+import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
@@ -147,6 +149,33 @@ fun ProfileScreen(
                 }
                 if (syncLabel != null) {
                     Text(syncLabel, fontSize = 11.sp, color = MaterialTheme.colorScheme.onSurfaceVariant)
+                }
+                // Google аккаунтымен байланыстыру — веб-клиент id берілген болса ғана.
+                if (state.googleSignInAvailable && !state.googleLinked) {
+                    val profileContext = LocalContext.current
+                    Spacer(Modifier.size(8.dp))
+                    OutlinedButton(
+                        onClick = { state.signInWithGoogle(profileContext) },
+                        modifier = Modifier.pressScale(),
+                        shape = RoundedCornerShape(14.dp),
+                    ) {
+                        Text(
+                            profileLocal(
+                                state.language,
+                                "Google-мен байланыстыру",
+                                "Привязать Google",
+                                "Link Google account",
+                            ),
+                            fontSize = 13.sp,
+                            color = SnaparPrimary,
+                        )
+                    }
+                } else if (state.googleLinked) {
+                    Text(
+                        profileLocal(state.language, "Google ✓", "Google ✓", "Google ✓"),
+                        fontSize = 11.sp,
+                        color = SnaparTurquoise,
+                    )
                 }
             }
             } // AnimatedVisibility end

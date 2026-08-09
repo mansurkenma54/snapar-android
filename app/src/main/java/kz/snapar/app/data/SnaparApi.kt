@@ -1,6 +1,7 @@
 package kz.snapar.app.data
 
 import kz.snapar.app.BuildConfig
+import kz.snapar.app.model.AppNotification
 import kz.snapar.app.model.CommunityPost
 import kz.snapar.app.model.LocalText
 import kz.snapar.app.model.Place
@@ -65,6 +66,17 @@ class SnaparApi(private val baseUrl: String = BuildConfig.API_BASE_URL) {
         request("POST", "/v1/auth/device", null, JSONObject().apply {
             put("deviceId", deviceId)
             put("displayName", displayName)
+        }).mapCatching { body ->
+            body.getString("token") to body.getJSONObject("user").toApiUser()
+        }
+
+    /**
+     * Google ID token арқылы кіру. [currentToken] берілсе, ағымдағы құрылғы аккаунты
+     * Google-ге байланады — жиналған деректер жаңа аккаунтқа көшеді.
+     */
+    suspend fun authGoogle(idToken: String, currentToken: String?): Result<Pair<String, ApiUser>> =
+        request("POST", "/v1/auth/google", currentToken, JSONObject().apply {
+            put("idToken", idToken)
         }).mapCatching { body ->
             body.getString("token") to body.getJSONObject("user").toApiUser()
         }
@@ -203,6 +215,26 @@ class SnaparApi(private val baseUrl: String = BuildConfig.API_BASE_URL) {
 
     suspend fun deleteVenue(token: String, venueId: String) =
         request("DELETE", "/v1/venues/$venueId", token).map { Unit }
+
+    // ─── Хабарламалар ──────────────────────────────────────────────────
+
+    suspend fun notifications(token: String): Result<List<AppNotification>> =
+        request("GET", "/v1/notifications", token).mapCatching { body ->
+            body.getJSONArray("notifications").map { n ->
+                AppNotification(
+                    id = n.getString("id"),
+                    title = n.toLocalText("title"),
+                    message = n.toLocalText("message"),
+                    time = LocalText("", "", ""),
+                    isRead = n.optBoolean("isRead"),
+                )
+            }
+        }
+
+    suspend fun markNotificationsRead(token: String, ids: Set<String>) =
+        request("POST", "/v1/notifications/read", token, JSONObject().apply {
+            put("ids", JSONArray(ids.toList()))
+        }).map { Unit }
 
     // ─── Медиа жүктеу ──────────────────────────────────────────────────
 
@@ -402,18 +434,25 @@ class SnaparApi(private val baseUrl: String = BuildConfig.API_BASE_URL) {
             }.orEmpty(),
         )
 
-        private fun JSONObject.toPost() = CommunityPost(
-            id = getString("id"),
-            user = optString("user", "Snapar"),
-            location = toLocalText("location"),
-            caption = toLocalText("caption"),
-            image = optString("imageUrl"),
-            likes = optInt("likes"),
-            comments = stringList("comments"),
-            is360 = optBoolean("is360"),
-            verifiedGps = optBoolean("verifiedGps", true),
-            mediaType = optString("mediaType", "image"),
-        )
+        private fun JSONObject.toPost(): CommunityPost {
+            val id = getString("id")
+            // Сурет URL-і бос болса (мысалы медиа қоймасы әлі қосылмаған), сол id-мен
+            // бумадағы демо суретті аламыз — лента ешқашан бос кадрмен көрінбейді.
+            val bundled = SampleData.posts.firstOrNull { it.id == id }
+            val url = optString("imageUrl")
+            return CommunityPost(
+                id = id,
+                user = optString("user", "Snapar"),
+                location = toLocalText("location"),
+                caption = toLocalText("caption"),
+                image = url.ifBlank { null } ?: bundled?.image ?: url,
+                likes = optInt("likes"),
+                comments = stringList("comments"),
+                is360 = optBoolean("is360"),
+                verifiedGps = optBoolean("verifiedGps", true),
+                mediaType = optString("mediaType", "image"),
+            )
+        }
 
         private fun JSONObject.toReview() = Review(
             id = getString("id"),

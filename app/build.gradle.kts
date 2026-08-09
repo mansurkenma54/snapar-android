@@ -24,6 +24,11 @@ android {
         val apiBaseUrl = providers.gradleProperty("SNAPAR_API_BASE_URL")
             .orElse("https://snapar-sai.snapar.workers.dev").get()
         buildConfigField("String", "API_BASE_URL", "\"${apiBaseUrl.replace("\"", "\\\"")}\"")
+
+        // Google Sign-In веб-клиент id. Құпия емес (ID token-ның aud-ы ретінде тексеріледі).
+        // Бос болса — Google батырмасы жасырылады, құрылғы аккаунты қолданылады.
+        val googleWebClientId = providers.gradleProperty("SNAPAR_GOOGLE_WEB_CLIENT_ID").orElse("").get()
+        buildConfigField("String", "GOOGLE_WEB_CLIENT_ID", "\"${googleWebClientId.replace("\"", "\\\"")}\"")
     }
 
     buildTypes {
@@ -67,6 +72,11 @@ dependencies {
     implementation("androidx.lifecycle:lifecycle-runtime-ktx:2.8.7")
     implementation("androidx.datastore:datastore-preferences:1.1.4")
     implementation("io.coil-kt:coil-compose:2.7.0")
+
+    // Google Sign-In (Credential Manager). google-services.json қажет емес — бұл Firebase емес.
+    implementation("androidx.credentials:credentials:1.3.0")
+    implementation("androidx.credentials:credentials-play-services-auth:1.3.0")
+    implementation("com.google.android.libraries.identity.googleid:googleid:1.1.1")
 
     debugImplementation("androidx.compose.ui:ui-tooling")
     debugImplementation("androidx.compose.ui:ui-test-manifest")

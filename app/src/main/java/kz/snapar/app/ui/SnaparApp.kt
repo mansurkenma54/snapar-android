@@ -147,10 +147,20 @@ private fun SnaparContent(state: SnaparState) {
     }
 
     if (!state.onboardingDone) {
+        val onboardingContext = LocalContext.current
         OnboardingScreen(
             language = state.language,
             onLanguageChange = state::updateLanguage,
             onFinish = state::completeRegistration,
+            onGoogleSignIn = if (state.googleSignInAvailable) {
+                {
+                    state.signInWithGoogle(onboardingContext) { ok ->
+                        if (ok) state.finishOnboarding()
+                    }
+                }
+            } else {
+                null
+            },
         )
         return
     }
@@ -189,7 +199,7 @@ private fun SnaparContent(state: SnaparState) {
                 } ?: state.places.firstOrNull { it.id == 4 }
                 ShortsScreen(
                     initialPost = screen.post,
-                    posts = state.sessionPosts + SampleData.posts,
+                    posts = state.feedPosts,
                     language = state.language,
                     state = state,
                     onBack = { selectedPost = null },

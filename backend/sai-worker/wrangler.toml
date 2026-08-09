@@ -6,3 +6,8 @@ compatibility_date = "2025-01-01"
 binding = "DB"
 database_name = "snapar"
 database_id = "706d335d-e6d5-4915-b1e3-cac82d70af25"
+
+[vars]
+# Google OAuth веб-клиент id. Құпия емес — ID token-ның aud өрісі осыған салыстырылады.
+# Бос болса /v1/auth/google 503 қайтарады, қосымша құрылғы аккаунтымен жұмыс істейді.
+GOOGLE_WEB_CLIENT_ID = ""

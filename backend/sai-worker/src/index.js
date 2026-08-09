@@ -174,6 +174,68 @@ async function handleAuthDevice(request, env) {
   return json({ token, user: publicUser(user) })
 }
 
+/**
+ * Google Sign-In: клиент ID token жібереді, біз оны Google-да тексереміз.
+ *
+ * tokeninfo endpoint қолданылады (жергілікті JWKS емес): тексеру құрылғыға 180 күнде
+ * бір рет қана болады, сондықтан қосымша сұраныстың бағасы елеусіз, ал RS256/JWKS
+ * ротациясын қолмен жазу қажетсіз қателер класын әкелер еді.
+ *
+ * Егер сұраныста бұрынғы құрылғы сессиясының токені болса, сол аккаунт Google-мен
+ * байланады — құрылғыда жиналған деректер жоғалмайды.
+ */
+async function handleAuthGoogle(request, env) {
+  if (!env.GOOGLE_WEB_CLIENT_ID) return err("google sign-in is not configured", 503)
+
+  const body = await request.json().catch(() => ({}))
+  const idToken = String(body.idToken || "").trim()
+  if (!idToken) return err("idToken required")
+
+  const info = await fetch(
+    "https://oauth2.googleapis.com/tokeninfo?id_token=" + encodeURIComponent(idToken),
+  ).then((r) => (r.ok ? r.json() : null)).catch(() => null)
+
+  if (!info || info.aud !== env.GOOGLE_WEB_CLIENT_ID || !info.sub) {
+    return err("invalid google token", 401)
+  }
+
+  const displayName = String(info.name || info.email || "Саяхатшы").slice(0, 80)
+  const email = info.email || null
+  const avatar = info.picture || null
+
+  // 1. Осы google_sub бұрын тіркелген бе?
+  let user = await env.DB.prepare(`SELECT * FROM users WHERE google_sub = ?1`).bind(info.sub).first()
+
+  // 2. Жоқ болса — ағымдағы құрылғы аккаунтын Google-ге байлаймыз.
+  if (!user) {
+    const current = await authUser(request, env)
+    if (current && !current.google_sub) {
+      await env.DB.prepare(
+        `UPDATE users SET google_sub = ?2, email = COALESCE(?3, email),
+           display_name = ?4, avatar_url = COALESCE(?5, avatar_url) WHERE id = ?1`,
+      ).bind(current.id, info.sub, email, displayName, avatar).run()
+      user = await env.DB.prepare(`SELECT * FROM users WHERE id = ?1`).bind(current.id).first()
+    }
+  }
+
+  // 3. Әйтпесе жаңа аккаунт.
+  if (!user) {
+    const id = uuid()
+    await env.DB.prepare(
+      `INSERT INTO users (id, google_sub, email, display_name, avatar_url, account_type, created_at)
+       VALUES (?1, ?2, ?3, ?4, ?5, 'traveler', ?6)`,
+    ).bind(id, info.sub, email, displayName, avatar, now()).run()
+    user = await env.DB.prepare(`SELECT * FROM users WHERE id = ?1`).bind(id).first()
+  }
+
+  const token = uuid() + uuid()
+  await env.DB.prepare(
+    `INSERT INTO sessions (token, user_id, created_at, expires_at) VALUES (?1, ?2, ?3, ?4)`,
+  ).bind(token, user.id, now(), now() + SESSION_TTL_MS).run()
+
+  return json({ token, user: publicUser(user) })
+}
+
 const publicUser = (u) => ({
   id: u.id,
   displayName: u.display_name,
@@ -710,6 +772,9 @@ export default {
       // Авторизациясыз оқылатындар
       if (seg[0] === "auth" && seg[1] === "device" && method === "POST") {
         return handleAuthDevice(request, env)
+      }
+      if (seg[0] === "auth" && seg[1] === "google" && method === "POST") {
+        return handleAuthGoogle(request, env)
       }
       if (seg[0] === "catalog" && method === "GET") {
         return handleCatalog(env)

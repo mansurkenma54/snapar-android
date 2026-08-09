@@ -79,7 +79,9 @@ import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import coil.compose.AsyncImage
 import androidx.compose.ui.viewinterop.AndroidView
+import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.launch
+import kotlinx.coroutines.withContext
 import kz.snapar.app.R
 import kz.snapar.app.model.AppLanguage
 import kz.snapar.app.model.CommunityPost
@@ -114,6 +116,7 @@ fun GeoSnapScreen(
 
     var visible by remember { mutableStateOf(false) }
     LaunchedEffect(Unit) { visible = true }
+    LaunchedEffect(Unit) { state.refreshFeed() }
 
     val mediaPicker = rememberLauncherForActivityResult(ActivityResultContracts.OpenDocument()) { uri ->
         if (uri != null) {
@@ -294,10 +297,13 @@ fun GeoSnapScreen(
                         }
                         Button(
                             onClick = {
-                                val image = selectedMedia ?: R.drawable.charyn
+                                val pickedUri = selectedMedia
+                                val image = pickedUri ?: R.drawable.charyn
                                 val post = CommunityPost(
                                     id = "user-${System.currentTimeMillis()}",
-                                    user = "Азамат Н.",
+                                    user = state.userName.ifBlank {
+                                        geoLocal(state.language, "Саяхатшы", "Путешественник", "Traveler")
+                                    },
                                     location = LocalText(locationText, locationText, locationText),
                                     caption = LocalText(
                                         caption.ifBlank { "Жаңа саяхат сәті" },
@@ -311,10 +317,39 @@ fun GeoSnapScreen(
                                     verifiedGps = gpsEnabled,
                                     mediaType = mediaType,
                                 )
-                                state.publish(post)
                                 selectedMedia = null
                                 caption = ""
-                                scope.launch { snackbar.showSnackbar(geoLocal(state.language, "GeoSnap жарияланды +75 XP", "GeoSnap опубликован +75 XP", "GeoSnap published +75 XP")) }
+                                scope.launch {
+                                    // Медиа байттарын негізгі ағыннан тыс оқимыз.
+                                    val (bytes, contentType) = withContext(Dispatchers.IO) {
+                                        val data = pickedUri?.let { uri ->
+                                            runCatching {
+                                                context.contentResolver.openInputStream(uri)?.use { it.readBytes() }
+                                            }.getOrNull()
+                                        }
+                                        data to (pickedUri?.let { context.contentResolver.getType(it) } ?: "image/jpeg")
+                                    }
+                                    // Сервер 5 МБ-тан үлкен файлды қабылдамайды — тек жергілікті қалады.
+                                    val tooLarge = bytes != null && bytes.size > 5 * 1024 * 1024
+                                    state.publishToServer(post, if (tooLarge) null else bytes, contentType)
+                                    snackbar.showSnackbar(
+                                        if (tooLarge) {
+                                            geoLocal(
+                                                state.language,
+                                                "Файл тым үлкен (5 МБ шектеу)",
+                                                "Файл слишком большой (лимит 5 МБ)",
+                                                "File too large (5 MB limit)",
+                                            )
+                                        } else {
+                                            geoLocal(
+                                                state.language,
+                                                "GeoSnap жарияланды +75 XP",
+                                                "GeoSnap опубликован +75 XP",
+                                                "GeoSnap published +75 XP",
+                                            )
+                                        },
+                                    )
+                                }
                             },
                             modifier = Modifier.fillMaxWidth().pressScale(enabled = selectedMedia != null),
                             enabled = selectedMedia != null,
@@ -332,7 +367,7 @@ fun GeoSnapScreen(
             item {
                 SectionTitle(geoLocal(state.language, "Соңғы GeoSnap", "Последние GeoSnap", "Latest GeoSnaps"))
             }
-            items(state.sessionPosts + kz.snapar.app.data.SampleData.posts) { post ->
+            items(state.feedPosts) { post ->
                 Card(
                     modifier = Modifier
                         .fillMaxWidth()

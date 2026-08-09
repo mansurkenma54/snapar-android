@@ -12,6 +12,7 @@ import androidx.compose.runtime.setValue
 import kz.snapar.app.data.ApiUser
 import kz.snapar.app.data.AppPreferences
 import kz.snapar.app.data.CacheStore
+import kz.snapar.app.data.GoogleAuth
 import kz.snapar.app.data.SampleData
 import kz.snapar.app.data.SnaparApi
 import kz.snapar.app.data.WeatherRepository
@@ -108,7 +109,18 @@ class SnaparState(
     var serverXp by mutableIntStateOf(0)
         private set
 
+    /** Аккаунт Google-мен байланған. */
+    var googleLinked by mutableStateOf(false)
+        private set
+
     val sessionPosts = mutableStateListOf<CommunityPost>()
+
+    /** Серверден келген қауымдастық лентасы (барлық пайдаланушылардың посттары). */
+    val serverPosts = mutableStateListOf<CommunityPost>()
+
+    /** Серверден келген хабарламалар. Бос болса, бумадағы [notificationCatalog] қолданылады. */
+    val serverNotifications = mutableStateListOf<AppNotification>()
+
     val generatedRoutes = mutableStateListOf<TravelRoute>()
     val saiMessages = mutableStateListOf<ChatMessage>()
     val venues = mutableStateListOf<VenueListing>()
@@ -128,8 +140,16 @@ class SnaparState(
     val level: Int get() = (xp / 500) + 1
     val traveledKm: Int get() = places.filter { it.id in visitedIds }.sumOf { it.distanceKm }
     val notifications: List<AppNotification>
-        get() = notificationCatalog.map { it.copy(isRead = it.id in readNotificationIds) }
+        get() = (serverNotifications.ifEmpty { notificationCatalog })
+            .map { it.copy(isRead = it.id in readNotificationIds) }
     val unreadNotifications: Int get() = notifications.count { !it.isRead }
+
+    /**
+     * Экрандарға берілетін толық лента: осы сессияда жарияланғандар, содан кейін
+     * серверден келгендер, соңында бумадағы демо посттар (сервер бос болса).
+     */
+    val feedPosts: List<CommunityPost>
+        get() = sessionPosts + serverPosts.ifEmpty { SampleData.posts }
 
     init {
         // Серверден каталогты (кэш → желі) жүктеп, аккаунтты дайындаймыз.
@@ -215,7 +235,54 @@ class SnaparState(
         // 4. Профиль (серверде сақталған қатынастар).
         refreshProfile()
 
+        // 5. Қауымдастық лентасы, бизнес орындар, хабарламалар.
+        refreshFeed()
+        refreshVenues()
+        refreshNotifications()
+
         syncing = false
+    }
+
+    /** Серверлік GeoSnap лентасы (кэш → желі). */
+    suspend fun refreshFeed() {
+        runCatching {
+            val cached = cache.postsJson()
+            if (cached.isNotBlank() && serverPosts.isEmpty()) applyPosts(cached)
+        }
+        if (!api.isConfigured) return
+        api.posts(sessionToken)
+            .onSuccess { raw ->
+                applyPosts(raw)
+                cache.setPostsJson(raw)
+            }
+            .onFailure { offline = true }
+    }
+
+    private fun applyPosts(raw: String) {
+        runCatching { SnaparApi.parsePosts(raw) }.onSuccess { posts ->
+            serverPosts.clear()
+            serverPosts += posts
+        }
+    }
+
+    /** Бизнес аккаунттың серверде сақталған орындары. */
+    suspend fun refreshVenues() {
+        val token = sessionToken ?: return
+        api.venues(token).onSuccess { list ->
+            if (list.isNotEmpty()) {
+                venues.clear()
+                venues += list
+            }
+        }
+    }
+
+    /** Серверлік хабарламалар (бос болса, бумадағы каталог қолданылады). */
+    suspend fun refreshNotifications() {
+        val token = sessionToken ?: return
+        api.notifications(token).onSuccess { list ->
+            serverNotifications.clear()
+            serverNotifications += list
+        }
     }
 
     private fun applyCatalog(raw: String) {
@@ -234,6 +301,7 @@ class SnaparState(
     private fun applyServerUser(user: ApiUser) {
         serverUserId = user.id
         accountType = user.accountType
+        googleLinked = user.linkedGoogle
         if (user.displayName.isNotBlank() && userName.isBlank()) {
             userName = user.displayName
             scope.launch { preferences.setUserName(user.displayName) }
@@ -262,6 +330,47 @@ class SnaparState(
     /** Экрандағы «жаңарту» әрекеті үшін. */
     fun refresh() {
         scope.launch { bootstrapServer() }
+    }
+
+    /** Google Sign-In қолжетімді ме (веб-клиент id берілген бе). */
+    val googleSignInAvailable: Boolean get() = GoogleAuth.isAvailable
+
+    /**
+     * Google-мен кіру. Ағымдағы құрылғы аккаунты бар болса, сол аккаунт Google-ге
+     * байланады — сақталған орындар, посттар мен XP жоғалмайды.
+     *
+     * @param onResult UI-ға нәтижені хабарлау (true — сәтті).
+     */
+    fun signInWithGoogle(context: Context, onResult: (Boolean) -> Unit = {}) {
+        if (!GoogleAuth.isAvailable) {
+            onResult(false)
+            return
+        }
+        scope.launch {
+            val idToken = GoogleAuth.idToken(context).getOrNull()
+            if (idToken == null) {
+                onResult(false)
+                return@launch
+            }
+            api.authGoogle(idToken, sessionToken)
+                .onSuccess { (token, user) ->
+                    sessionToken = token
+                    cache.setSessionToken(token)
+                    applyServerUser(user)
+                    if (user.displayName.isNotBlank()) {
+                        userName = user.displayName
+                        preferences.setUserName(user.displayName)
+                    }
+                    if (user.email.isNotBlank()) {
+                        userEmail = user.email
+                        preferences.setUserEmail(user.email)
+                    }
+                    googleLinked = true
+                    refreshProfile()
+                    onResult(true)
+                }
+                .onFailure { onResult(false) }
+        }
     }
 
     /** Серверге жазу — қате болса үнсіз өтеді, жергілікті күй сақталады. */
@@ -376,6 +485,33 @@ class SnaparState(
         }
     }
 
+    /**
+     * Постты серверге жариялау: сурет R2-ге жүктеледі, содан кейін жазба құрылады.
+     * Жергілікті тізімге бірден қосылады — пайдаланушы нәтижені күтпейді.
+     */
+    fun publishToServer(post: CommunityPost, imageBytes: ByteArray?, contentType: String) {
+        publish(post)                       // жергілікті — бірден көрінеді
+        val token = sessionToken ?: return
+        scope.launch {
+            runCatching {
+                val url = if (imageBytes != null) {
+                    api.uploadMedia(token, imageBytes, contentType).getOrNull()
+                } else null
+                api.createPost(
+                    token = token,
+                    imageUrl = url ?: post.image.toString(),
+                    caption = post.caption.kk,
+                    location = post.location.kk,
+                    placeId = null,
+                    is360 = post.is360,
+                    verifiedGps = post.verifiedGps,
+                    mediaType = post.mediaType,
+                )
+                refreshFeed()
+            }.onFailure { offline = true }
+        }
+    }
+
     fun saveGeneratedRoute(route: TravelRoute) {
         if (generatedRoutes.none { it.id == route.id }) {
             generatedRoutes.add(0, route)
@@ -427,11 +563,13 @@ class SnaparState(
         val existing = venues.indexOfFirst { it.id == venue.id }
         if (existing >= 0) venues[existing] = venue else venues.add(0, venue)
         scope.launch { preferences.setVenues(venues.map(::encodeVenue).toSet()) }
+        push { api.upsertVenue(it, venue) }
     }
 
     fun deleteVenue(id: String) {
         venues.removeAll { it.id == id }
         scope.launch { preferences.setVenues(venues.map(::encodeVenue).toSet()) }
+        push { api.deleteVenue(it, id) }
     }
 
     fun markNotificationRead(id: String) {

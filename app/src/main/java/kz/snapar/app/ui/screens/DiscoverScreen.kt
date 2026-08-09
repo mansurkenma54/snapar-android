@@ -72,7 +72,6 @@ import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import coil.compose.AsyncImage
 import kz.snapar.app.R
-import kz.snapar.app.data.SampleData
 import kz.snapar.app.model.AppLanguage
 import kz.snapar.app.model.CommunityPost
 import kz.snapar.app.model.Place
@@ -124,7 +123,7 @@ fun DiscoverScreen(
             searchMatches && categoryMatches
         }
         .sortedByDescending { if (it.id in state.likedIds) 1 else 0 }
-    val posts = state.sessionPosts + SampleData.posts
+    val posts = state.feedPosts
 
     LaunchedEffect(filtered.map { it.id }) {
         filtered.take(4).forEach(state::loadWeather)

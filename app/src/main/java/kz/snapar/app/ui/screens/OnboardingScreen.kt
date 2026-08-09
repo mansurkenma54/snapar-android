@@ -39,6 +39,7 @@ import androidx.compose.material3.ButtonDefaults
 import androidx.compose.material3.FilterChip
 import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
+import androidx.compose.material3.OutlinedButton
 import androidx.compose.material3.OutlinedTextField
 import androidx.compose.material3.OutlinedTextFieldDefaults
 import androidx.compose.material3.Surface
@@ -62,6 +63,7 @@ import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import kz.snapar.app.model.AppLanguage
+import kz.snapar.app.ui.components.pressScale
 import kz.snapar.app.ui.theme.SnaparNavy
 import kz.snapar.app.ui.theme.SnaparPrimary
 import kz.snapar.app.ui.theme.SnaparSurface
@@ -79,6 +81,8 @@ fun OnboardingScreen(
     language: AppLanguage,
     onLanguageChange: (AppLanguage) -> Unit,
     onFinish: (String, String) -> Unit,
+    /** Google Sign-In қолжетімді болса ғана беріледі; null болса батырма көрінбейді. */
+    onGoogleSignIn: (() -> Unit)? = null,
 ) {
     val pages = when (language) {
         AppLanguage.Kazakh -> listOf(
@@ -273,6 +277,39 @@ fun OnboardingScreen(
                             singleLine = true,
                             colors = OutlinedTextFieldDefaults.colors(focusedBorderColor = SnaparTurquoise),
                         )
+
+                        // Google Sign-In — веб-клиент id берілген болса ғана.
+                        if (onGoogleSignIn != null) {
+                            Spacer(Modifier.height(20.dp))
+                            Text(
+                                when (language) {
+                                    AppLanguage.Kazakh -> "немесе"
+                                    AppLanguage.Russian -> "или"
+                                    AppLanguage.English -> "or"
+                                },
+                                color = Color(0xFF6B8481),
+                                fontSize = 13.sp,
+                            )
+                            Spacer(Modifier.height(12.dp))
+                            OutlinedButton(
+                                onClick = onGoogleSignIn,
+                                modifier = Modifier
+                                    .fillMaxWidth()
+                                    .height(52.dp)
+                                    .pressScale(),
+                                shape = RoundedCornerShape(16.dp),
+                            ) {
+                                Text(
+                                    when (language) {
+                                        AppLanguage.Kazakh -> "Google арқылы кіру"
+                                        AppLanguage.Russian -> "Войти через Google"
+                                        AppLanguage.English -> "Sign in with Google"
+                                    },
+                                    fontWeight = FontWeight.SemiBold,
+                                    color = SnaparPrimary,
+                                )
+                            }
+                        }
                     }
                 } else {
                     Column(modifier = Modifier.fillMaxSize(), horizontalAlignment = Alignment.CenterHorizontally) {
