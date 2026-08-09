@@ -9,8 +9,11 @@ import androidx.compose.runtime.mutableStateMapOf
 import androidx.compose.runtime.mutableStateListOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.setValue
+import kz.snapar.app.data.ApiUser
 import kz.snapar.app.data.AppPreferences
+import kz.snapar.app.data.CacheStore
 import kz.snapar.app.data.SampleData
+import kz.snapar.app.data.SnaparApi
 import kz.snapar.app.data.WeatherRepository
 import kz.snapar.app.model.AppLanguage
 import kz.snapar.app.model.AppNotification
@@ -34,6 +37,8 @@ class SnaparState(
 ) {
     private val preferences = AppPreferences(context.applicationContext)
     private val weatherRepository = WeatherRepository()
+    private val cache = CacheStore(context.applicationContext)
+    private val api = SnaparApi()
 
     var loaded by mutableStateOf(false)
         private set
@@ -87,6 +92,22 @@ class SnaparState(
     var offline by mutableStateOf(false)
         private set
 
+    /** Серверлік сессия токені (құрылғы аккаунты). Null — тек офлайн режим. */
+    var sessionToken: String? by mutableStateOf(null)
+        private set
+
+    /** Серверлік аккаунт id-і. */
+    var serverUserId by mutableStateOf("")
+        private set
+
+    /** traveler | business — екі аккаунт түрі. */
+    var accountType by mutableStateOf("traveler")
+        private set
+
+    /** Серверде есептелген XP. 0 болса, жергілікті формула қолданылады. */
+    var serverXp by mutableIntStateOf(0)
+        private set
+
     val sessionPosts = mutableStateListOf<CommunityPost>()
     val generatedRoutes = mutableStateListOf<TravelRoute>()
     val saiMessages = mutableStateListOf<ChatMessage>()
@@ -111,6 +132,8 @@ class SnaparState(
     val unreadNotifications: Int get() = notifications.count { !it.isRead }
 
     init {
+        // Серверден каталогты (кэш → желі) жүктеп, аккаунтты дайындаймыз.
+        scope.launch { bootstrapServer() }
         scope.launch {
             preferences.values.collect { stored ->
                 onboardingDone = stored.onboardingDone
@@ -144,6 +167,109 @@ class SnaparState(
         }
     }
 
+    // ─── Сервер синхрондауы ────────────────────────────────────────────
+
+    /**
+     * Іске қосылғанда: кэштелген каталогты бірден көрсетеміз, содан кейін
+     * серверден жаңартамыз. Желі жоқ болса — экранда бумадағы/кэштелген деректер
+     * қалады, қосымша ешқашан бос болмайды.
+     */
+    private suspend fun bootstrapServer() {
+        // 1. Кэш — суық іске қосуда лезде көрінеді.
+        runCatching {
+            val cached = cache.catalogJson()
+            if (cached.isNotBlank()) applyCatalog(cached)
+        }
+
+        if (!api.isConfigured) return
+        syncing = true
+
+        // 2. Аккаунт: бар токенді қолданамыз, әйтпесе құрылғы аккаунтын ашамыз.
+        runCatching {
+            val existing = cache.sessionToken()
+            if (existing.isNotBlank()) {
+                sessionToken = existing
+            } else {
+                val deviceId = cache.deviceId()
+                api.authDevice(deviceId, userName.ifBlank { "Саяхатшы" }).onSuccess { (token, user) ->
+                    sessionToken = token
+                    cache.setSessionToken(token)
+                    applyServerUser(user)
+                }
+            }
+        }
+
+        // 3. Каталог.
+        api.catalog()
+            .onSuccess { raw ->
+                android.util.Log.i("SnaparSync", "catalog ok: ${raw.length} bytes")
+                applyCatalog(raw)
+                cache.setCatalogJson(raw)
+                offline = false
+            }
+            .onFailure {
+                android.util.Log.w("SnaparSync", "catalog failed: " + it)
+                offline = true
+            }
+
+        // 4. Профиль (серверде сақталған қатынастар).
+        refreshProfile()
+
+        syncing = false
+    }
+
+    private fun applyCatalog(raw: String) {
+        runCatching { SnaparApi.parseCatalog(raw) }
+            .onSuccess { catalog ->
+                android.util.Log.i(
+                    "SnaparSync",
+                    "parsed ${catalog.places.size} places, ${catalog.routes.size} routes",
+                )
+                if (catalog.places.isNotEmpty()) places = catalog.places
+                if (catalog.routes.isNotEmpty()) catalogRoutes = catalog.routes
+            }
+            .onFailure { android.util.Log.w("SnaparSync", "catalog parse failed", it) }
+    }
+
+    private fun applyServerUser(user: ApiUser) {
+        serverUserId = user.id
+        accountType = user.accountType
+        if (user.displayName.isNotBlank() && userName.isBlank()) {
+            userName = user.displayName
+            scope.launch { preferences.setUserName(user.displayName) }
+        }
+    }
+
+    /** Серверден профильді және сақталған қатынастарды жүктеу. */
+    suspend fun refreshProfile() {
+        val token = sessionToken ?: return
+        api.profile(token)
+            .onSuccess { profile ->
+                applyServerUser(profile.user)
+                // Серверде бар нәрсені жергіліктімен біріктіреміз — офлайн жасалған
+                // әрекеттер жоғалмауы үшін (сервер әлі оларды білмеуі мүмкін).
+                savedIds = savedIds + profile.savedIds
+                visitedIds = visitedIds + profile.visitedIds
+                likedIds = likedIds + profile.likedIds
+                savedRouteIds = savedRouteIds + profile.savedRouteIds
+                likedPostIds = likedPostIds + profile.likedPostIds
+                serverXp = profile.xp
+                offline = false
+            }
+            .onFailure { offline = true }
+    }
+
+    /** Экрандағы «жаңарту» әрекеті үшін. */
+    fun refresh() {
+        scope.launch { bootstrapServer() }
+    }
+
+    /** Серверге жазу — қате болса үнсіз өтеді, жергілікті күй сақталады. */
+    private fun push(block: suspend (String) -> Unit) {
+        val token = sessionToken ?: return
+        scope.launch { runCatching { block(token) }.onFailure { offline = true } }
+    }
+
     fun finishOnboarding() {
         onboardingDone = true
         scope.launch { preferences.setOnboardingDone(true) }
@@ -165,12 +291,14 @@ class SnaparState(
     }
 
     fun toggleLike(id: Int) {
-        likedIds = if (id in likedIds) likedIds - id else likedIds + id
+        val liked = id !in likedIds
+        likedIds = if (liked) likedIds + id else likedIds - id
         dislikedIds = dislikedIds - id
         scope.launch {
             preferences.setLiked(likedIds.map(Int::toString).toSet())
             preferences.setDisliked(dislikedIds.map(Int::toString).toSet())
         }
+        push { api.setPlaceRelation(it, id, "liked", liked) }
     }
 
     fun dislike(id: Int) {
@@ -180,18 +308,38 @@ class SnaparState(
             preferences.setLiked(likedIds.map(Int::toString).toSet())
             preferences.setDisliked(dislikedIds.map(Int::toString).toSet())
         }
+        push { api.setPlaceRelation(it, id, "disliked", true) }
     }
 
     fun toggleSaved(id: Int) {
-        savedIds = if (id in savedIds) savedIds - id else savedIds + id
+        val saved = id !in savedIds
+        savedIds = if (saved) savedIds + id else savedIds - id
         scope.launch { preferences.setSaved(savedIds.map(Int::toString).toSet()) }
+        push { api.setPlaceRelation(it, id, "saved", saved) }
     }
 
     fun checkIn(id: Int): Boolean {
         if (id in visitedIds) return false
         visitedIds = visitedIds + id
         scope.launch { preferences.setVisited(visitedIds.map(Int::toString).toSet()) }
+        push { api.setPlaceRelation(it, id, "visited", true) }
         return true
+    }
+
+    /** Брондау — серверде сақталады, басқа құрылғыда да көрінеді. */
+    fun createBooking(placeId: Int, slotDate: String, guests: Int, price: Int) {
+        push { api.createBooking(it, placeId, slotDate, guests, price) }
+    }
+
+    /** Орынға пікір қалдыру. */
+    fun addReview(placeId: Int, rating: Float, text: String, gpsVerified: Boolean) {
+        push { api.addReview(it, placeId, rating, text, gpsVerified) }
+    }
+
+    /** Аккаунт түрін ауыстыру: traveler ↔ business. */
+    fun updateAccountType(value: String) {
+        accountType = value
+        push { api.updateProfile(it, accountType = value) }
     }
 
     fun setNotifications(value: Boolean) {
@@ -237,16 +385,28 @@ class SnaparState(
             preferences.setRouteCount(routeCount)
             preferences.setGeneratedRoutes(generatedRoutes.map(::encodeRoute).toSet())
         }
+        // Серверде маршрут итинерарийімен толық сақталады — қосымша қайта
+        // құрастырудың қажеті болмайды.
+        push { token ->
+            api.createRoute(token, route).onSuccess { serverId ->
+                val index = generatedRoutes.indexOfFirst { it.id == route.id }
+                if (index >= 0) generatedRoutes[index] = generatedRoutes[index].copy(id = serverId)
+            }
+        }
     }
 
     fun toggleRouteSaved(route: TravelRoute) {
-        savedRouteIds = if (route.id in savedRouteIds) savedRouteIds - route.id else savedRouteIds + route.id
+        val saved = route.id !in savedRouteIds
+        savedRouteIds = if (saved) savedRouteIds + route.id else savedRouteIds - route.id
         scope.launch { preferences.setSavedRouteIds(savedRouteIds.map(Int::toString).toSet()) }
+        push { api.saveRoute(it, route.id, saved) }
     }
 
     fun togglePostLike(postId: String) {
-        likedPostIds = if (postId in likedPostIds) likedPostIds - postId else likedPostIds + postId
+        val liked = postId !in likedPostIds
+        likedPostIds = if (liked) likedPostIds + postId else likedPostIds - postId
         scope.launch { preferences.setLikedPostIds(likedPostIds) }
+        push { api.likePost(it, postId, liked) }
     }
 
     fun commentsFor(post: CommunityPost): List<String> = post.comments + postComments[post.id].orEmpty()
@@ -255,6 +415,7 @@ class SnaparState(
         val clean = comment.trim()
         if (clean.isEmpty()) return
         postComments[postId] = postComments[postId].orEmpty() + clean
+        push { api.commentPost(it, postId, clean) }
         scope.launch {
             preferences.setPostComments(
                 postComments.flatMap { (id, comments) -> comments.map { encodeFields(id, it) } }.toSet(),

@@ -1,3 +1,8 @@
 name = "snapar-sai"
 main = "src/index.js"
 compatibility_date = "2025-01-01"
+
+[[d1_databases]]
+binding = "DB"
+database_name = "snapar"
+database_id = "706d335d-e6d5-4915-b1e3-cac82d70af25"

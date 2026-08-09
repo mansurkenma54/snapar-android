@@ -19,6 +19,11 @@ android {
         vectorDrawables.useSupportLibrary = true
         val saiBackendUrl = providers.gradleProperty("SNAPAR_SAI_BACKEND_URL").orElse("").get()
         buildConfigField("String", "SAI_BACKEND_URL", "\"${saiBackendUrl.replace("\"", "\\\"")}\"")
+
+        // Snapar API (Cloudflare Worker + D1). Берілмесе, қосымша толық офлайн деректермен жұмыс істейді.
+        val apiBaseUrl = providers.gradleProperty("SNAPAR_API_BASE_URL")
+            .orElse("https://snapar-sai.snapar.workers.dev").get()
+        buildConfigField("String", "API_BASE_URL", "\"${apiBaseUrl.replace("\"", "\\\"")}\"")
     }
 
     buildTypes {
