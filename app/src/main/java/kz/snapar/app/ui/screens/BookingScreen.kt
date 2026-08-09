@@ -151,7 +151,7 @@ fun BookingScreen(
                 ) {
                     Row(Modifier.fillMaxWidth()) {
                         AsyncImage(
-                            model = place.image,
+                            model = place.imageModel,
                             contentDescription = null,
                             modifier = Modifier
                                 .size(width = 110.dp, height = 100.dp)
@@ -387,7 +387,7 @@ private fun BookingConfirmedScreen(
         ) {
             Column(Modifier.fillMaxWidth()) {
                 AsyncImage(
-                    model = place.image,
+                    model = place.imageModel,
                     contentDescription = null,
                     modifier = Modifier
                         .fillMaxWidth()

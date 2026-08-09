@@ -184,9 +184,9 @@ private fun SnaparContent(state: SnaparState) {
     ) { screen ->
         when (screen) {
             is ResolvedScreen.Shorts -> {
-                val relatedPlace = SampleData.places.firstOrNull { place ->
-                    place.image == screen.post.image || place.communityImages.any { it == screen.post.image }
-                } ?: SampleData.places.firstOrNull { it.id == 4 }
+                val relatedPlace = state.places.firstOrNull { place ->
+                    place.imageModel == screen.post.image || place.communityImageModels.any { it == screen.post.image }
+                } ?: state.places.firstOrNull { it.id == 4 }
                 ShortsScreen(
                     initialPost = screen.post,
                     posts = state.sessionPosts + SampleData.posts,
@@ -300,7 +300,7 @@ private fun SnaparContent(state: SnaparState) {
                             AppScreen.Routes -> RoutesScreen(
                                 modifier = Modifier.padding(padding),
                                 language = state.language,
-                                routes = state.generatedRoutes + SampleData.routes,
+                                routes = state.generatedRoutes + state.catalogRoutes,
                                 onRoute = { selectedRoute = it },
                                 onBuild = { showRouteBuilder = true },
                             )

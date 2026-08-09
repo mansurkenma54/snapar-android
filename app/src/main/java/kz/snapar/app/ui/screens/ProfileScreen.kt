@@ -94,8 +94,8 @@ fun ProfileScreen(
     onRoute: (TravelRoute) -> Unit,
 ) {
     val labels = strings(state.language)
-    val saved = SampleData.places.filter { it.id in state.savedIds }
-    val savedRoutes = (state.generatedRoutes + SampleData.routes).filter { it.id in state.savedRouteIds }
+    val saved = state.places.filter { it.id in state.savedIds }
+    val savedRoutes = (state.generatedRoutes + state.catalogRoutes).filter { it.id in state.savedRouteIds }
     val notificationPermission = rememberLauncherForActivityResult(ActivityResultContracts.RequestPermission()) { granted ->
         state.setNotifications(granted)
     }
@@ -255,7 +255,7 @@ fun ProfileScreen(
                     colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surface),
                 ) {
                     Row(Modifier.padding(10.dp), verticalAlignment = Alignment.CenterVertically) {
-                        AsyncImage(place.image, place.name.value(state.language), Modifier.size(70.dp).clip(RoundedCornerShape(12.dp)), contentScale = ContentScale.Crop)
+                        AsyncImage(place.imageModel, place.name.value(state.language), Modifier.size(70.dp).clip(RoundedCornerShape(12.dp)), contentScale = ContentScale.Crop)
                         Spacer(Modifier.width(12.dp))
                         Column(Modifier.weight(1f)) {
                             Text(place.name.value(state.language), fontWeight = FontWeight.Bold)
@@ -274,7 +274,7 @@ fun ProfileScreen(
                     colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surface),
                 ) {
                     Row(Modifier.padding(10.dp), verticalAlignment = Alignment.CenterVertically) {
-                        AsyncImage(route.image, route.title.value(state.language), Modifier.size(70.dp).clip(RoundedCornerShape(12.dp)), contentScale = ContentScale.Crop)
+                        AsyncImage(route.imageModel, route.title.value(state.language), Modifier.size(70.dp).clip(RoundedCornerShape(12.dp)), contentScale = ContentScale.Crop)
                         Spacer(Modifier.width(12.dp))
                         Column(Modifier.weight(1f)) {
                             Text(route.title.value(state.language), fontWeight = FontWeight.Bold)

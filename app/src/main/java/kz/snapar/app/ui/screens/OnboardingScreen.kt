@@ -19,11 +19,14 @@ import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.imePadding
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.pager.HorizontalPager
 import androidx.compose.foundation.pager.rememberPagerState
+import androidx.compose.foundation.rememberScrollState
+import androidx.compose.foundation.verticalScroll
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
@@ -136,11 +139,14 @@ fun OnboardingScreen(
         Column(
             modifier = Modifier
                 .fillMaxSize()
+                .imePadding()
                 .padding(horizontal = 28.dp, vertical = 44.dp),
             horizontalAlignment = Alignment.CenterHorizontally,
         ) {
+            // Тіркелу қадамында логотип пен тіл чиптері жасырылады — клавиатура ашылғанда
+            // формаға орын босату үшін (тіл интро кезінде таңдалып қойған).
             AnimatedVisibility(
-                visible = entered,
+                visible = entered && !showRegister,
                 enter = fadeIn(tween(500)) + slideInVertically(tween(500)) { -it / 3 },
             ) {
                 Column(horizontalAlignment = Alignment.CenterHorizontally) {
@@ -183,7 +189,9 @@ fun OnboardingScreen(
             ) { registering ->
                 if (registering) {
                     Column(
-                        modifier = Modifier.fillMaxSize(),
+                        modifier = Modifier
+                            .fillMaxSize()
+                            .verticalScroll(rememberScrollState()),
                         horizontalAlignment = Alignment.CenterHorizontally,
                         verticalArrangement = Arrangement.Center,
                     ) {
@@ -364,12 +372,22 @@ fun OnboardingScreen(
             Button(
                 onClick = {
                     when {
-                        showRegister -> onFinish(name, email)
+                        // Ат бос болса да өткізіп жібереміз — әдепкі есім қойылады,
+                        // пайдаланушы кейін профильде өзгерте алады.
+                        showRegister -> onFinish(
+                            name.ifBlank {
+                                when (language) {
+                                    AppLanguage.Kazakh -> "Саяхатшы"
+                                    AppLanguage.Russian -> "Путешественник"
+                                    AppLanguage.English -> "Traveler"
+                                }
+                            },
+                            email,
+                        )
                         pager.currentPage == pages.lastIndex -> showRegister = true
                         else -> scope.launch { pager.animateScrollToPage(pager.currentPage + 1) }
                     }
                 },
-                enabled = !showRegister || name.isNotBlank(),
                 modifier = Modifier
                     .fillMaxWidth()
                     .height(54.dp),

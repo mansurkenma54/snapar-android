@@ -203,7 +203,7 @@ fun DestinationScreen(
                         .height(430.dp),
                 ) {
                     AsyncImage(
-                        model = place.image,
+                        model = place.imageModel,
                         contentDescription = place.name.value(language),
                         modifier = Modifier
                             .fillMaxSize()
@@ -518,7 +518,7 @@ fun DestinationScreen(
                 Column(Modifier.padding(horizontal = 18.dp), verticalArrangement = Arrangement.spacedBy(10.dp)) {
                     SectionTitle(labels.community)
                     LazyRow(horizontalArrangement = Arrangement.spacedBy(10.dp)) {
-                        items(place.communityImages) { image ->
+                        items(place.communityImageModels) { image ->
                             val post = CommunityPost(
                                 id = "place-${place.id}-$image",
                                 user = "snapar.traveler",

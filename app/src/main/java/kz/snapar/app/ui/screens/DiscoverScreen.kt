@@ -109,7 +109,7 @@ fun DiscoverScreen(
         "photo" to local(language, "Фото", "Фото", "Photo"),
         "hidden" to local(language, "Жасырын", "Скрытое", "Hidden"),
     )
-    val filtered = SampleData.places
+    val filtered = state.places
         .filterNot { it.id in state.dislikedIds }
         .filter { place ->
             val text = "${place.name.value(language)} ${place.region.value(language)}"
@@ -235,7 +235,7 @@ fun DiscoverScreen(
             Column(verticalArrangement = Arrangement.spacedBy(10.dp)) {
                 SectionTitle(local(language, "Жасырын Қазақстан", "Скрытый Казахстан", "Hidden Kazakhstan"))
                 LazyRow(horizontalArrangement = Arrangement.spacedBy(14.dp)) {
-                    items(SampleData.places.filter { it.id >= 5 }) { place ->
+                    items(state.places.filter { it.id >= 5 }) { place ->
                         HiddenCard(place, language) { onPlace(place) }
                     }
                 }
@@ -276,7 +276,7 @@ private fun NearbyCard(place: Place, language: AppLanguage, onClick: () -> Unit)
     ) {
         Box {
             AsyncImage(
-                model = place.image,
+                model = place.imageModel,
                 contentDescription = place.name.value(language),
                 modifier = Modifier
                     .fillMaxWidth()
@@ -351,7 +351,7 @@ private fun FeaturedCard(
             shape = RoundedCornerShape(18.dp),
         ) {
             Box(Modifier.fillMaxSize()) {
-                AsyncImage(place.image, place.name.value(language), Modifier.fillMaxSize(), contentScale = ContentScale.Crop)
+                AsyncImage(place.imageModel, place.name.value(language), Modifier.fillMaxSize(), contentScale = ContentScale.Crop)
                 Box(
                     Modifier
                         .fillMaxSize()
@@ -432,7 +432,7 @@ private fun HiddenCard(place: Place, language: AppLanguage, onClick: () -> Unit)
             .clip(RoundedCornerShape(20.dp))
             .clickable(onClick = onClick),
     ) {
-        AsyncImage(place.image, place.name.value(language), Modifier.fillMaxSize(), contentScale = ContentScale.Crop)
+        AsyncImage(place.imageModel, place.name.value(language), Modifier.fillMaxSize(), contentScale = ContentScale.Crop)
         // Deepper gradient for readability
         Box(
             Modifier

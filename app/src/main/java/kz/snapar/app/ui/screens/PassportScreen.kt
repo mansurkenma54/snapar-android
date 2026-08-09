@@ -91,7 +91,7 @@ fun PassportScreen(
         state.level >= 4 -> "Nomad"
         else -> "Explorer"
     }
-    val visited = SampleData.places.filter { it.id in state.visitedIds }
+    val visited = state.places.filter { it.id in state.visitedIds }
     val achievements = listOf(
         Achievement(Icons.Outlined.Waves, passportLocal(language, "Көлсай Explorer", "Kolsai Explorer", "Kolsai Explorer"), 1 in state.visitedIds),
         Achievement(Icons.Outlined.Landscape, passportLocal(language, "Шатқал Adventurer", "Canyon Adventurer", "Canyon Adventurer"), 4 in state.visitedIds),
@@ -260,7 +260,7 @@ fun PassportScreen(
                 ) {
                     Row(Modifier.padding(12.dp), verticalAlignment = Alignment.CenterVertically) {
                         AsyncImage(
-                            place.image,
+                            place.imageModel,
                             place.name.value(language),
                             Modifier.size(76.dp).clip(RoundedCornerShape(14.dp)),
                             contentScale = ContentScale.Crop,

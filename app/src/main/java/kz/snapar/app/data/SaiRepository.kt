@@ -2,6 +2,7 @@
 
 import kz.snapar.app.BuildConfig
 import kz.snapar.app.model.AppLanguage
+import kz.snapar.app.model.Place
 import kz.snapar.app.model.TravelRoute
 import org.json.JSONObject
 import java.net.HttpURLConnection
@@ -15,7 +16,13 @@ data class SaiReply(
     val source: String = "offline",
 )
 
-class SaiRepository {
+/**
+ * @param places офлайн жоспарлаушы қолданатын каталог. Әдепкі — бумадағы [SampleData],
+ * бірақ серверден жаңартылған каталог берілсе, офлайн жауаптар да нақты деректерге сүйенеді.
+ */
+class SaiRepository(
+    private val places: List<Place> = SampleData.places,
+) {
     suspend fun answer(prompt: String, language: AppLanguage): SaiReply {
         val local = localAnswer(prompt, language)
         if (BuildConfig.SAI_BACKEND_URL.isBlank()) return local
@@ -68,13 +75,13 @@ class SaiRepository {
             if (isEmpty()) add("nature")
         }
 
-        val namedPlace = SampleData.places.firstOrNull { place ->
+        val namedPlace = places.firstOrNull { place ->
             listOf(place.name.kk, place.name.ru, place.name.en).any { lower.contains(it.lowercase()) }
         }
 
         // Арнайы орын сұрақтары
         if (hasAny(lower, "бурабай", "бурабай", "borovoe", "burabay")) {
-            val p = SampleData.places.firstOrNull { it.id == 7 } ?: SampleData.places.first()
+            val p = places.firstOrNull { it.id == 7 } ?: places.first()
             return SaiReply(local(
                 language,
                 "Бурабай — Қазақстанның ең сұлу орандарының бірі! ${p.distanceKm} км (${p.travelMinutes / 60} сағ). Ең жақсы маусым: ${p.bestSeason.kk}. Орташа бюджет: ${formatBudget(p.averageCost)}. Отбасылық демалысқа өте қолайлы.",
@@ -84,7 +91,7 @@ class SaiRepository {
         }
 
         if (hasAny(lower, "байтерек", "baiterek", "астана", "нур-султан", "нурсултан")) {
-            val p = SampleData.places.firstOrNull { it.id == 8 } ?: SampleData.places.first()
+            val p = places.firstOrNull { it.id == 8 } ?: places.first()
             return SaiReply(local(
                 language,
                 "Астана — Қазақстанның заманауи астанасы! Байтерек мұнарасы (${p.averageCost} ₸), Ханшатыр, Expo алаңы міндетті. Авиарейс шамамен 50 000 ₸ (Алматыдан). Ең жақсы маусым — маусым-тамыз.",
@@ -94,7 +101,7 @@ class SaiRepository {
         }
 
         if (hasAny(lower, "маңғыстау", "мангистау", "mangystau", "actau", "ақтау", "актау")) {
-            val p = SampleData.places.firstOrNull { it.id == 12 } ?: SampleData.places.first()
+            val p = places.firstOrNull { it.id == 12 } ?: places.first()
             return SaiReply(local(
                 language,
                 "Маңғыстау — ғаламат пейзаждар! Ай бетіндей ақ жартастар, жерасты мешіттер, Каспий жағалауы. ${p.distanceKm} км. Ең жақсы маусым: ${p.bestSeason.kk}. Ұшумен + джип жалдаумен барған дұрыс.",
@@ -104,7 +111,7 @@ class SaiRepository {
         }
 
         if (hasAny(lower, "түркістан", "туркестан", "turkistan", "ясауи", "yasawi")) {
-            val p = SampleData.places.firstOrNull { it.id == 11 } ?: SampleData.places.first()
+            val p = places.firstOrNull { it.id == 11 } ?: places.first()
             return SaiReply(local(
                 language,
                 "Түркістан — рухани қала. Қожа Ахмет Ясауи кесенесі ЮНЕСКО тізімінде! ${p.distanceKm} км, Алматыдан ұшатын рейс бар. Орташа шығын: ${formatBudget(p.averageCost)}. Наурыз-маусым ең қолайлы.",
@@ -123,7 +130,7 @@ class SaiRepository {
         }
 
         if (hasAny(lower, "ауа рай", "погода", "weather", "температур")) {
-            val place = namedPlace ?: SampleData.places.first()
+            val place = namedPlace ?: places.first()
             return SaiReply(local(
                 language,
                 "${place.name.kk}: қазір шамамен ${place.weather.temperature}°C, ${place.weather.condition.kk.lowercase()}. Жел ${place.weather.windKmh} км/с. Нақты жаңартуды орын бетінен көре аласыз.",
@@ -133,7 +140,7 @@ class SaiRepository {
         }
 
         if (hasAny(lower, "фото", "камера", "сурет", "ракурс", "photo", "photography")) {
-            val place = namedPlace ?: SampleData.places.first()
+            val place = namedPlace ?: places.first()
             return SaiReply(local(
                 language,
                 "${place.name.kk} үшін ең жұмсақ жарық таң шыққаннан кейінгі алғашқы сағатта болады. Кең бұрышты объектив қолданып, суға немесе аңғарға қарай бағыттаңыз.",
@@ -143,7 +150,7 @@ class SaiRepository {
         }
 
         if (hasAny(lower, "жақын", "рядом", "near", "бүгін", "сегодня", "бір күн", "однодневный", "day trip")) {
-            val nearest = SampleData.places.sortedBy { it.distanceKm }.take(3)
+            val nearest = places.sortedBy { it.distanceKm }.take(3)
             return SaiReply(local(
                 language,
                 "Жақын нұсқалар: ${nearest.joinToString { "${it.name.kk} (${it.distanceKm} км)" }}. Бір күнге Медеу немесе Шымбұлақ ең ыңғайлы.",
@@ -153,7 +160,7 @@ class SaiRepository {
         }
 
         if (hasAny(lower, "отбас", "балалар", "семей", "family", "children", "kids")) {
-            val family = SampleData.places.filter { p -> p.tags.any { it.en.contains("Family", true) || it.kk.contains("Отбасылық") } }
+            val family = places.filter { p -> p.tags.any { it.en.contains("Family", true) || it.kk.contains("Отбасылық") } }
             val names = family.take(3).joinToString { it.name.value(language) }
             return SaiReply(local(
                 language,

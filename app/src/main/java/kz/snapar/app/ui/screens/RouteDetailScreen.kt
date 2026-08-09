@@ -95,7 +95,7 @@ fun RouteDetailScreen(route: TravelRoute, state: SnaparState, onBack: () -> Unit
                     .fillMaxWidth()
                     .height(330.dp),
             ) {
-                AsyncImage(route.image, route.title.value(language), Modifier.fillMaxSize(), contentScale = ContentScale.Crop)
+                AsyncImage(route.imageModel, route.title.value(language), Modifier.fillMaxSize(), contentScale = ContentScale.Crop)
                 Box(Modifier.fillMaxSize().background(Brush.verticalGradient(listOf(Color(0x44000000), Color.Transparent, Color(0xD0001723)))))
                 HeaderButton(Icons.Outlined.ArrowBack, Modifier.align(Alignment.TopStart).padding(18.dp), onBack)
                 Row(Modifier.align(Alignment.TopEnd).padding(18.dp)) {

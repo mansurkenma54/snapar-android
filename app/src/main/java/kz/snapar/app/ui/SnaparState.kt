@@ -68,6 +68,25 @@ class SnaparState(
     var userEmail by mutableStateOf("")
         private set
 
+    /**
+     * Орындар каталогы. Бастапқыда бумадағы [SampleData], кейін серверден жаңартылады —
+     * экрандар тікелей SampleData-ны оқымауы үшін бәрі осы арқылы жүреді.
+     */
+    var places by mutableStateOf(SampleData.places)
+        private set
+
+    /** Курстық маршруттар каталогы. Пайдаланушы құрған маршруттар [generatedRoutes] ішінде. */
+    var catalogRoutes by mutableStateOf(SampleData.routes)
+        private set
+
+    /** Серверден жаңарту жүріп жатыр. */
+    var syncing by mutableStateOf(false)
+        private set
+
+    /** Соңғы жаңарту сәтсіз болды — экранда кэштелген/бумадағы деректер тұр. */
+    var offline by mutableStateOf(false)
+        private set
+
     val sessionPosts = mutableStateListOf<CommunityPost>()
     val generatedRoutes = mutableStateListOf<TravelRoute>()
     val saiMessages = mutableStateListOf<ChatMessage>()
@@ -86,7 +105,7 @@ class SnaparState(
 
     val xp: Int get() = visitedIds.size * 250 + publishedCount * 75 + routeCount * 50
     val level: Int get() = (xp / 500) + 1
-    val traveledKm: Int get() = SampleData.places.filter { it.id in visitedIds }.sumOf { it.distanceKm }
+    val traveledKm: Int get() = places.filter { it.id in visitedIds }.sumOf { it.distanceKm }
     val notifications: List<AppNotification>
         get() = notificationCatalog.map { it.copy(isRead = it.id in readNotificationIds) }
     val unreadNotifications: Int get() = notifications.count { !it.isRead }

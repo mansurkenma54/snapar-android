@@ -261,7 +261,7 @@ private fun RouteCard(
                 .fillMaxWidth()
                 .height(185.dp),
         ) {
-            AsyncImage(route.image, route.title.value(language), Modifier.fillMaxSize(), contentScale = ContentScale.Crop)
+            AsyncImage(route.imageModel, route.title.value(language), Modifier.fillMaxSize(), contentScale = ContentScale.Crop)
             Box(Modifier.fillMaxSize().background(Brush.verticalGradient(listOf(Color.Transparent, Color(0xC4001825)))))
             Surface(
                 modifier = Modifier

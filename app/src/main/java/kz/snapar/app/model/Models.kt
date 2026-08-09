@@ -65,7 +65,18 @@ data class Place(
     val latitude: Double,
     val longitude: Double,
     @DrawableRes val communityImages: List<Int>,
-)
+    /** Серверден келетін сурет URL-і. Бос болса, APK ішіндегі [image] қолданылады. */
+    val imageUrl: String = "",
+    /** Серверден келетін қауымдастық суреттері. Бос болса, [communityImages] қолданылады. */
+    val communityImageUrls: List<String> = emptyList(),
+) {
+    /** Coil-ге берілетін модель: желіден келген URL болса сол, әйтпесе бумадағы сурет. */
+    val imageModel: Any get() = imageUrl.ifBlank { null } ?: image
+
+    /** Қауымдастық суреттерінің Coil моделі — саны бумадағыдан кем болмайды. */
+    val communityImageModels: List<Any>
+        get() = if (communityImageUrls.isNotEmpty()) communityImageUrls else communityImages
+}
 
 data class RouteStop(
     val time: String,
@@ -95,7 +106,12 @@ data class TravelRoute(
     val lodging: LocalText = LocalText("", "", ""),
     val pace: LocalText = LocalText("", "", ""),
     val departureDate: String = "",
-)
+    /** Серверден келетін сурет URL-і. Бос болса, APK ішіндегі [image] қолданылады. */
+    val imageUrl: String = "",
+) {
+    /** Coil-ге берілетін модель: желіден келген URL болса сол, әйтпесе бумадағы сурет. */
+    val imageModel: Any get() = imageUrl.ifBlank { null } ?: image
+}
 
 data class CommunityPost(
     val id: String,
