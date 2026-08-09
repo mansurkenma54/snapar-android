@@ -265,6 +265,9 @@ private fun SnaparContent(state: SnaparState) {
                             onNotificationsClick = { showNotifications = true },
                             onCameraClick = { current = AppScreen.GeoSnap },
                             unreadNotifications = if (state.notificationsEnabled) state.unreadNotifications else 0,
+                            offline = state.offline,
+                            syncing = state.syncing,
+                            language = state.language,
                         )
                     },
                     bottomBar = {

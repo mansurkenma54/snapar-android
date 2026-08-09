@@ -35,6 +35,7 @@ import androidx.compose.material.icons.outlined.Favorite
 import androidx.compose.material.icons.outlined.Language
 import androidx.compose.material.icons.outlined.LocationOn
 import androidx.compose.material.icons.outlined.Notifications
+import androidx.compose.material.icons.outlined.Person
 import androidx.compose.material.icons.outlined.Route
 import androidx.compose.material.icons.outlined.Settings
 import androidx.compose.material.icons.outlined.DarkMode
@@ -137,7 +138,16 @@ fun ProfileScreen(
                 if (state.userEmail.isNotBlank()) {
                     Text(state.userEmail, color = MaterialTheme.colorScheme.onSurfaceVariant)
                 }
-                Text("${state.level} level · ${state.xp} XP", color = SnaparPrimary, fontWeight = FontWeight.Bold)
+                val shownXp = if (state.serverXp > 0) state.serverXp else state.xp
+                Text("${shownXp / 500 + 1} level · $shownXp XP", color = SnaparPrimary, fontWeight = FontWeight.Bold)
+                val syncLabel = when {
+                    state.offline -> profileLocal(state.language, "Офлайн режим", "Офлайн режим", "Offline mode")
+                    state.sessionToken != null -> profileLocal(state.language, "Синхрондалды ✓", "Синхронизировано ✓", "Synced ✓")
+                    else -> null
+                }
+                if (syncLabel != null) {
+                    Text(syncLabel, fontSize = 11.sp, color = MaterialTheme.colorScheme.onSurfaceVariant)
+                }
             }
             } // AnimatedVisibility end
         }
@@ -160,12 +170,44 @@ fun ProfileScreen(
             }
         }
         item {
-            SettingRow(Icons.Outlined.BusinessCenter, labels.businessMode) {
-                Switch(checked = state.businessMode, onCheckedChange = state::updateBusinessMode)
-            }
-            if (state.businessMode) {
-                Button(onClick = onBusiness, modifier = Modifier.fillMaxWidth().pressScale().padding(top = 8.dp)) {
-                    Text(profileLocal(state.language, "Бизнес панелін ашу", "Открыть бизнес-панель", "Open business dashboard"))
+            Column(verticalArrangement = Arrangement.spacedBy(10.dp)) {
+                SectionTitle(profileLocal(state.language, "Аккаунт түрі", "Тип аккаунта", "Account type"))
+                Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                    FilterChip(
+                        selected = state.accountType == "traveler",
+                        onClick = {
+                            state.updateAccountType("traveler")
+                            state.updateBusinessMode(false)
+                        },
+                        label = { Text(profileLocal(state.language, "Саяхатшы", "Путешественник", "Traveler")) },
+                        leadingIcon = { Icon(Icons.Outlined.Person, null, Modifier.size(18.dp)) },
+                        modifier = Modifier.pressScale(),
+                        colors = FilterChipDefaults.filterChipColors(
+                            selectedContainerColor = SnaparTurquoise,
+                            selectedLabelColor = Color.White,
+                            selectedLeadingIconColor = Color.White,
+                        ),
+                    )
+                    FilterChip(
+                        selected = state.accountType == "business",
+                        onClick = {
+                            state.updateAccountType("business")
+                            state.updateBusinessMode(true)
+                        },
+                        label = { Text(profileLocal(state.language, "Бизнес", "Бизнес", "Business")) },
+                        leadingIcon = { Icon(Icons.Outlined.BusinessCenter, null, Modifier.size(18.dp)) },
+                        modifier = Modifier.pressScale(),
+                        colors = FilterChipDefaults.filterChipColors(
+                            selectedContainerColor = SnaparTurquoise,
+                            selectedLabelColor = Color.White,
+                            selectedLeadingIconColor = Color.White,
+                        ),
+                    )
+                }
+                if (state.businessMode) {
+                    Button(onClick = onBusiness, modifier = Modifier.fillMaxWidth().pressScale()) {
+                        Text(profileLocal(state.language, "Бизнес панелін ашу", "Открыть бизнес-панель", "Open business dashboard"))
+                    }
                 }
             }
         }

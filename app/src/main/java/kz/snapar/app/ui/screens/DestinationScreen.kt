@@ -42,25 +42,32 @@ import androidx.compose.material.icons.rounded.AutoAwesome
 import androidx.compose.material.icons.rounded.Bookmark
 import androidx.compose.material.icons.rounded.CheckCircle
 import androidx.compose.material.icons.rounded.Star
+import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.Button
 import androidx.compose.material3.ButtonDefaults
 import androidx.compose.material3.Card
 import androidx.compose.material3.CardDefaults
+import androidx.compose.material3.Checkbox
 import androidx.compose.material3.CircularProgressIndicator
 import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.LinearProgressIndicator
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
 import androidx.compose.material3.MaterialTheme
+import androidx.compose.material3.OutlinedTextField
+import androidx.compose.material3.OutlinedTextFieldDefaults
 import androidx.compose.material3.Scaffold
 import androidx.compose.material3.SnackbarHost
 import androidx.compose.material3.SnackbarHostState
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
+import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableIntStateOf
+import androidx.compose.runtime.mutableStateListOf
+import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.setValue
@@ -83,6 +90,7 @@ import kz.snapar.app.model.CalendarOffer
 import kz.snapar.app.model.AppLanguage
 import kz.snapar.app.model.CommunityPost
 import kz.snapar.app.model.FairnessVerdict
+import kz.snapar.app.model.LocalText
 import kz.snapar.app.model.PriceFairness
 import kz.snapar.app.model.Place
 import kz.snapar.app.model.Review
@@ -90,6 +98,7 @@ import kz.snapar.app.ui.SnaparState
 import kz.snapar.app.ui.components.SectionTitle
 import kz.snapar.app.ui.components.formatMinutes
 import kz.snapar.app.ui.components.formatTenge
+import kz.snapar.app.ui.components.pressScale
 import kz.snapar.app.ui.strings
 import kz.snapar.app.ui.theme.SnaparGold
 import kz.snapar.app.ui.theme.SnaparMuted
@@ -130,6 +139,14 @@ fun DestinationScreen(
     val selectedOffer = calendarOffers.firstOrNull { it.day == selectedDay } ?: calendarOffers.first()
     val isSaved = place.id in state.savedIds
     val isVisited = place.id in state.visitedIds
+
+    // Жаңа пікір: жіберілген соң бірден тізімде көрінеді (сервер жауабын күтпей).
+    val myReviews = remember(place.id) { mutableStateListOf<Review>() }
+    var showReviewDialog by remember { mutableStateOf(false) }
+    var draftRating by remember { mutableIntStateOf(5) }
+    var draftText by remember { mutableStateOf("") }
+    var draftGpsVerified by remember { mutableStateOf(true) }
+    val allReviews = myReviews + reviews
 
     LaunchedEffect(place.id) {
         state.loadWeather(place)
@@ -398,11 +415,15 @@ fun DestinationScreen(
                 PriceFairnessCard(priceFairness, language, labels.priceAnalysis, Modifier.padding(horizontal = 18.dp))
             }
 
-            if (reviews.isNotEmpty()) {
+            if (allReviews.isNotEmpty()) {
                 item {
                     Column(Modifier.padding(horizontal = 18.dp), verticalArrangement = Arrangement.spacedBy(12.dp)) {
-                        val gpsCount = reviews.count { it.gpsVerified }
-                        SectionTitle("${labels.reviews} · ${reviews.size}")
+                        val gpsCount = allReviews.count { it.gpsVerified }
+                        SectionTitle(
+                            "${labels.reviews} · ${allReviews.size}",
+                            action = local(language, "Пікір қалдыру", "Оставить отзыв", "Write a review"),
+                            onAction = { showReviewDialog = true },
+                        )
                         Surface(
                             color = SnaparTurquoise.copy(.08f),
                             shape = RoundedCornerShape(12.dp),
@@ -425,13 +446,13 @@ fun DestinationScreen(
                                     )
                                 }
                                 Text(
-                                    local(language, "${reviews.size} пікірдің ішінен", "из ${reviews.size} отзывов", "of ${reviews.size} reviews"),
+                                    local(language, "${allReviews.size} пікірдің ішінен", "из ${allReviews.size} отзывов", "of ${allReviews.size} reviews"),
                                     color = MaterialTheme.colorScheme.onSurfaceVariant,
                                     fontSize = 12.sp,
                                 )
                             }
                         }
-                        reviews.forEach { review ->
+                        allReviews.forEach { review ->
                             ReviewCard(review, language, labels.gpsVerifiedBadge)
                         }
                     }
@@ -571,6 +592,97 @@ fun DestinationScreen(
                     }
                 }
             }
+        }
+
+        if (showReviewDialog) {
+            AlertDialog(
+                onDismissRequest = { showReviewDialog = false },
+                title = { Text(local(language, "Пікір қалдыру", "Оставить отзыв", "Write a review")) },
+                text = {
+                    Column(verticalArrangement = Arrangement.spacedBy(12.dp)) {
+                        Row(horizontalArrangement = Arrangement.spacedBy(6.dp)) {
+                            repeat(5) { index ->
+                                Icon(
+                                    Icons.Rounded.Star,
+                                    contentDescription = "${index + 1}",
+                                    tint = if (index < draftRating) SnaparGold else MaterialTheme.colorScheme.outline,
+                                    modifier = Modifier
+                                        .size(32.dp)
+                                        .pressScale()
+                                        .clickable { draftRating = index + 1 },
+                                )
+                            }
+                        }
+                        OutlinedTextField(
+                            value = draftText,
+                            onValueChange = { draftText = it },
+                            modifier = Modifier.fillMaxWidth(),
+                            label = { Text(local(language, "Пікіріңіз", "Ваш отзыв", "Your review")) },
+                            minLines = 3,
+                            shape = RoundedCornerShape(14.dp),
+                            colors = OutlinedTextFieldDefaults.colors(focusedBorderColor = SnaparTurquoise),
+                        )
+                        Row(
+                            Modifier
+                                .fillMaxWidth()
+                                .pressScale()
+                                .clickable { draftGpsVerified = !draftGpsVerified },
+                            verticalAlignment = Alignment.CenterVertically,
+                        ) {
+                            Checkbox(
+                                checked = draftGpsVerified,
+                                onCheckedChange = { draftGpsVerified = it },
+                            )
+                            Spacer(Modifier.width(4.dp))
+                            Text(
+                                labels.gpsVerifiedBadge,
+                                color = MaterialTheme.colorScheme.onSurfaceVariant,
+                                fontSize = 13.sp,
+                            )
+                        }
+                    }
+                },
+                confirmButton = {
+                    TextButton(
+                        onClick = {
+                            val text = draftText.trim()
+                            state.addReview(place.id, draftRating.toFloat(), text, draftGpsVerified)
+                            myReviews.add(
+                                0,
+                                Review(
+                                    id = "local-" + text.hashCode(),
+                                    user = state.userName.ifBlank { "Саяхатшы" },
+                                    rating = draftRating.toFloat(),
+                                    text = LocalText(text, text, text),
+                                    gpsVerified = draftGpsVerified,
+                                    date = LocalText("", "", ""),
+                                    helpful = 0,
+                                ),
+                            )
+                            showReviewDialog = false
+                            draftText = ""
+                            draftRating = 5
+                            draftGpsVerified = true
+                        },
+                        enabled = draftText.isNotBlank(),
+                        modifier = Modifier.pressScale(),
+                    ) {
+                        Text(
+                            local(language, "Жіберу", "Отправить", "Submit"),
+                            color = if (draftText.isNotBlank()) SnaparTurquoise else MaterialTheme.colorScheme.outline,
+                            fontWeight = FontWeight.Bold,
+                        )
+                    }
+                },
+                dismissButton = {
+                    TextButton(
+                        onClick = { showReviewDialog = false },
+                        modifier = Modifier.pressScale(),
+                    ) {
+                        Text(local(language, "Бас тарту", "Отмена", "Cancel"), color = MaterialTheme.colorScheme.onSurfaceVariant)
+                    }
+                },
+            )
         }
     }
 }

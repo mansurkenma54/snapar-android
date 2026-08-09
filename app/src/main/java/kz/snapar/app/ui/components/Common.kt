@@ -1,5 +1,6 @@
 package kz.snapar.app.ui.components
 
+import androidx.compose.animation.AnimatedVisibility
 import androidx.compose.animation.animateColorAsState
 import androidx.compose.animation.core.FastOutSlowInEasing
 import androidx.compose.animation.core.RepeatMode
@@ -9,10 +10,13 @@ import androidx.compose.animation.core.infiniteRepeatable
 import androidx.compose.animation.core.rememberInfiniteTransition
 import androidx.compose.animation.core.spring
 import androidx.compose.animation.core.tween
+import androidx.compose.animation.fadeIn
+import androidx.compose.animation.fadeOut
 import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.RowScope
 import androidx.compose.foundation.layout.Spacer
@@ -28,6 +32,7 @@ import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.outlined.CameraAlt
+import androidx.compose.material.icons.outlined.CloudOff
 import androidx.compose.material.icons.outlined.Explore
 import androidx.compose.material.icons.outlined.Map
 import androidx.compose.material.icons.outlined.Menu
@@ -43,6 +48,7 @@ import androidx.compose.material3.Badge
 import androidx.compose.material3.BadgedBox
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
+import androidx.compose.material3.LinearProgressIndicator
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.NavigationBar
 import androidx.compose.material3.NavigationBarItem
@@ -60,8 +66,10 @@ import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
+import kz.snapar.app.model.AppLanguage
 import kz.snapar.app.model.AppScreen
 import kz.snapar.app.ui.UiStrings
 import kz.snapar.app.ui.theme.SnaparNavy
@@ -75,6 +83,9 @@ fun SnaparTopBar(
     onNotificationsClick: () -> Unit,
     onCameraClick: () -> Unit,
     unreadNotifications: Int = 0,
+    offline: Boolean = false,
+    syncing: Boolean = false,
+    language: AppLanguage = AppLanguage.Kazakh,
 ) {
     val infinite = rememberInfiniteTransition(label = "logo")
     val logoAlpha by infinite.animateFloat(
@@ -136,9 +147,54 @@ fun SnaparTopBar(
                     }
                 }
             }
+            // Серверден жаңарту жүріп жатыр — жіңішке, көзге түспейтін жолақ.
+            AnimatedVisibility(visible = syncing, enter = fadeIn(), exit = fadeOut()) {
+                LinearProgressIndicator(
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .height(2.dp),
+                    color = SnaparTurquoise,
+                    trackColor = Color.Transparent,
+                )
+            }
             HorizontalDivider(color = Color(0x0F000000))
+            // Офлайн — қате емес, кэштелген деректер көрсетіліп тұр.
+            AnimatedVisibility(visible = offline && !syncing, enter = fadeIn(), exit = fadeOut()) {
+                Row(
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .height(26.dp)
+                        .background(MaterialTheme.colorScheme.surfaceVariant),
+                    verticalAlignment = Alignment.CenterVertically,
+                    horizontalArrangement = Arrangement.Center,
+                ) {
+                    Icon(
+                        imageVector = Icons.Outlined.CloudOff,
+                        contentDescription = null,
+                        tint = MaterialTheme.colorScheme.onSurfaceVariant,
+                        modifier = Modifier.size(13.dp),
+                    )
+                    Spacer(Modifier.width(6.dp))
+                    Text(
+                        text = topBarLocal(
+                            language,
+                            "Офлайн — сақталған деректер",
+                            "Офлайн — сохранённые данные",
+                            "Offline — showing saved data",
+                        ),
+                        fontSize = 11.sp,
+                        color = MaterialTheme.colorScheme.onSurfaceVariant,
+                    )
+                }
+            }
         }
     }
+}
+
+private fun topBarLocal(language: AppLanguage, kk: String, ru: String, en: String): String = when (language) {
+    AppLanguage.Kazakh -> kk
+    AppLanguage.Russian -> ru
+    AppLanguage.English -> en
 }
 
 private data class NavItem(
@@ -274,10 +330,19 @@ fun SectionTitle(
         verticalAlignment = Alignment.Bottom,
         horizontalArrangement = Arrangement.SpaceBetween,
     ) {
-        Text(title, style = MaterialTheme.typography.headlineMedium, color = MaterialTheme.colorScheme.onSurface)
+        // Ұзын тақырып әрекет батырмасын сындырмауы үшін: тақырып қысқарады,
+        // ал батырма мәтіні бір жолда толық қалады.
+        Text(
+            title,
+            style = MaterialTheme.typography.headlineMedium,
+            color = MaterialTheme.colorScheme.onSurface,
+            maxLines = 1,
+            overflow = TextOverflow.Ellipsis,
+            modifier = Modifier.weight(1f, fill = false),
+        )
         if (action != null) {
-            TextButton(onClick = onAction) {
-                Text(action, color = SnaparTurquoise)
+            TextButton(onClick = onAction, contentPadding = PaddingValues(horizontal = 8.dp)) {
+                Text(action, color = SnaparTurquoise, maxLines = 1, softWrap = false, fontSize = 13.sp)
             }
         }
     }
