@@ -1,0 +1,505 @@
+<!doctype html>
+<html lang="kk" data-theme="dark">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Snapar — Қазақстан бойынша сапарың бір қолданбада</title>
+<meta name="description" content="Snapar — Қазақстанға бағытталған native Android саяхат серігі: орын ашу, бағыт құру, GeoSnap фото-ағыны және «сапар паспорты». Kotlin + Jetpack Compose.">
+<meta name="theme-color" content="#10262B">
+
+<link rel="canonical" href="https://snapar-rust.vercel.app/">
+<link rel="icon" type="image/svg+xml" href="/favicon.svg">
+<link rel="apple-touch-icon" href="/apple-touch-icon.png">
+<meta property="og:type" content="website">
+<meta property="og:site_name" content="Snapar">
+<meta property="og:locale" content="kk_KZ">
+<meta property="og:locale:alternate" content="en_US">
+<meta property="og:title" content="Snapar — Қазақстан бойынша сапарың бір қолданбада">
+<meta property="og:description" content="Native Android саяхат серігі: орын ашу, бағыт құру, фото-ағын және прогресс. Браузерден бірден тексеруге болады.">
+<meta property="og:url" content="https://snapar-rust.vercel.app/">
+<meta property="og:image" content="https://snapar-rust.vercel.app/og-image.png">
+<meta property="og:image:width" content="1200">
+<meta property="og:image:height" content="630">
+<meta name="twitter:card" content="summary_large_image">
+<meta name="twitter:title" content="Snapar — Қазақстан бойынша сапарың бір қолданбада">
+<meta name="twitter:image" content="https://snapar-rust.vercel.app/og-image.png">
+
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Outfit:wght@400;500;600;700;800&family=Inter:wght@400;500;600&display=swap" rel="stylesheet">
+
+<style>
+/* ── Snapar design tokens ────────────────────────────────────────────────
+   Colours are taken from the Kazakh steppe at dusk rather than the default
+   travel-app blue: night, steppe teal, sand, sunset.                      */
+:root{
+  --night:#10262B; --steppe:#0E5C63; --teal:#2E9E9B; --sand:#F2A65A;
+  --sunset:#E4572E; --sky:#BFE3E0; --paper:#FBF7F0;
+
+  --bg:var(--paper); --bg-2:#F2EDE4; --surface:#FFFFFF;
+  --ink:var(--night); --ink-2:#42585D; --ink-3:#6E8388;
+  --line:#DCD3C6; --brand:var(--steppe); --accent:var(--sunset);
+  --shadow:0 1px 2px rgba(16,38,43,.06),0 12px 32px -12px rgba(16,38,43,.22);
+
+  --step:clamp(1rem,.7rem + 1.2vw,1.35rem);
+  --gap:clamp(1.25rem,1rem + 1.5vw,2.5rem);
+  --pad:clamp(1.25rem,4vw,2.5rem);
+  --radius:18px;
+}
+html[data-theme="dark"]{
+  --bg:var(--night); --bg-2:#0B1B1F; --surface:#173238;
+  --ink:#EEF6F4; --ink-2:#AFC6C6; --ink-3:#7E9799;
+  --line:#26454B; --brand:var(--teal); --accent:var(--sand);
+  --shadow:0 1px 2px rgba(0,0,0,.4),0 18px 44px -16px rgba(0,0,0,.6);
+}
+*{box-sizing:border-box}
+html{scroll-behavior:smooth}
+body{
+  margin:0; background:var(--bg); color:var(--ink);
+  font:400 var(--step)/1.65 Inter,system-ui,-apple-system,"Segoe UI",sans-serif;
+  -webkit-font-smoothing:antialiased;
+  transition:background .3s ease,color .3s ease;
+}
+h1,h2,h3,.display{font-family:Outfit,system-ui,sans-serif;line-height:1.1;letter-spacing:-.02em;margin:0}
+h1{font-size:clamp(2.4rem,1.5rem + 4.2vw,4.6rem);font-weight:800}
+h2{font-size:clamp(1.8rem,1.2rem + 2.4vw,3rem);font-weight:700}
+h3{font-size:clamp(1.15rem,1rem + .6vw,1.5rem);font-weight:600}
+p{margin:0}
+a{color:inherit}
+/* height:auto matters — the phone screenshot carries width/height attributes,
+   and without it the presentational height keeps its full 2340px. */
+img{max-width:100%;height:auto;display:block}
+.wrap{width:min(1200px,100% - var(--pad)*2);margin-inline:auto}
+section{padding-block:clamp(4rem,8vw,7.5rem)}
+.eyebrow{
+  font:600 .78rem/1 Inter,sans-serif;letter-spacing:.16em;text-transform:uppercase;
+  color:var(--brand);display:inline-flex;align-items:center;gap:.6rem;
+}
+.eyebrow::before{content:"";width:26px;height:2px;background:var(--brand);border-radius:2px}
+.lede{color:var(--ink-2);max-width:60ch}
+
+/* ── nav ─────────────────────────────────────────────────────────────── */
+header.nav{
+  position:sticky;top:0;z-index:50;backdrop-filter:blur(14px);
+  background:color-mix(in srgb,var(--bg) 82%,transparent);
+  border-bottom:1px solid var(--line);
+}
+.nav-in{display:flex;align-items:center;gap:1rem;padding-block:.85rem}
+.brand{display:flex;align-items:center;gap:.65rem;font-family:Outfit;font-weight:700;font-size:1.2rem;text-decoration:none}
+.brand svg{width:34px;height:34px;border-radius:9px;flex:none}
+.nav-links{display:flex;gap:1.5rem;margin-inline:auto;font-size:.95rem}
+.nav-links a{text-decoration:none;color:var(--ink-2);transition:color .2s}
+.nav-links a:hover{color:var(--brand)}
+.nav-tools{display:flex;gap:.5rem;align-items:center}
+.chip{
+  border:1px solid var(--line);background:var(--surface);color:var(--ink);
+  border-radius:999px;padding:.42rem .8rem;font:600 .85rem Inter,sans-serif;
+  cursor:pointer;transition:border-color .2s,transform .2s;
+}
+.chip:hover{border-color:var(--brand);transform:translateY(-1px)}
+@media(max-width:860px){.nav-links{display:none}}
+
+/* ── buttons ─────────────────────────────────────────────────────────── */
+.btn{
+  display:inline-flex;align-items:center;gap:.6rem;text-decoration:none;
+  padding:.9rem 1.5rem;border-radius:999px;font:600 1rem Inter,sans-serif;
+  border:1px solid transparent;transition:transform .2s,box-shadow .2s,background .2s;
+}
+.btn:hover{transform:translateY(-2px)}
+.btn-primary{background:var(--accent);color:#fff;box-shadow:0 10px 26px -10px var(--accent)}
+.btn-ghost{border-color:var(--line);background:var(--surface);color:var(--ink)}
+
+/* ── hero ────────────────────────────────────────────────────────────── */
+.hero{position:relative;overflow:hidden;padding-block:clamp(3rem,7vw,6rem) clamp(4rem,8vw,7rem)}
+.hero::before{
+  content:"";position:absolute;inset:0;z-index:-1;
+  background:
+    radial-gradient(60% 55% at 78% 12%,color-mix(in srgb,var(--sand) 26%,transparent),transparent 70%),
+    radial-gradient(70% 60% at 12% 88%,color-mix(in srgb,var(--teal) 22%,transparent),transparent 70%);
+}
+.hero-grid{display:grid;grid-template-columns:1.05fr .95fr;gap:var(--gap);align-items:center}
+@media(max-width:940px){.hero-grid{grid-template-columns:1fr}}
+.hero h1{margin:1.2rem 0 1.1rem}
+.hero h1 .hl{color:var(--brand)}
+.cta{display:flex;flex-wrap:wrap;gap:.8rem;margin-top:2rem}
+.hero-note{margin-top:1.1rem;font-size:.9rem;color:var(--ink-3)}
+
+/* phone mock-up */
+.phone{
+  justify-self:center;width:min(310px,80vw);border-radius:38px;padding:11px;
+  background:linear-gradient(160deg,#2b4a50,#0d1e22);
+  box-shadow:0 40px 80px -30px rgba(0,0,0,.65),0 0 0 1px rgba(255,255,255,.07) inset;
+  position:relative;animation:float 7s ease-in-out infinite;
+}
+.phone::after{
+  content:"";position:absolute;top:19px;left:50%;transform:translateX(-50%);
+  width:82px;height:5px;border-radius:99px;background:rgba(255,255,255,.28);
+}
+.phone img{border-radius:28px}
+@keyframes float{0%,100%{transform:translateY(0)}50%{transform:translateY(-14px)}}
+@media(prefers-reduced-motion:reduce){.phone{animation:none}}
+
+/* ── stats ───────────────────────────────────────────────────────────── */
+.stats{display:grid;grid-template-columns:repeat(4,1fr);gap:1px;background:var(--line);
+  border:1px solid var(--line);border-radius:var(--radius);overflow:hidden}
+@media(max-width:760px){.stats{grid-template-columns:repeat(2,1fr)}}
+.stat{background:var(--surface);padding:1.5rem 1.3rem}
+.stat b{display:block;font:800 clamp(1.8rem,1.4rem + 1.4vw,2.6rem)/1 Outfit,sans-serif;color:var(--brand);
+  font-variant-numeric:tabular-nums}
+.stat span{display:block;margin-top:.45rem;font-size:.9rem;color:var(--ink-2)}
+
+/* ── cards ───────────────────────────────────────────────────────────── */
+.cards{display:grid;gap:1.1rem;margin-top:2.6rem}
+.c-3{grid-template-columns:repeat(3,1fr)}
+.c-2{grid-template-columns:repeat(2,1fr)}
+@media(max-width:900px){.c-3,.c-2{grid-template-columns:1fr}}
+.card{
+  background:var(--surface);border:1px solid var(--line);border-radius:var(--radius);
+  padding:1.6rem;box-shadow:var(--shadow);transition:transform .25s,border-color .25s;
+}
+.card:hover{transform:translateY(-4px);border-color:var(--brand)}
+.card h3{margin-bottom:.6rem}
+.card p{color:var(--ink-2);font-size:.96rem}
+.num{
+  width:38px;height:38px;border-radius:11px;display:grid;place-items:center;
+  background:color-mix(in srgb,var(--brand) 16%,transparent);color:var(--brand);
+  font:700 1.05rem Outfit,sans-serif;margin-bottom:1rem;
+}
+
+/* screens list */
+.screens{display:flex;flex-wrap:wrap;gap:.6rem;margin-top:2rem}
+.screen{
+  border:1px solid var(--line);border-radius:999px;padding:.5rem 1rem;
+  background:var(--surface);font-size:.92rem;
+}
+.screen b{color:var(--brand);font-weight:600}
+
+/* tech table */
+.tbl{width:100%;border-collapse:collapse;margin-top:2rem;font-size:.95rem}
+.tbl th,.tbl td{text-align:left;padding:.85rem 1rem;border-bottom:1px solid var(--line)}
+.tbl th{font:600 .8rem Inter,sans-serif;letter-spacing:.1em;text-transform:uppercase;color:var(--ink-3)}
+.tbl td:first-child{font-weight:600;white-space:nowrap}
+.tbl td:last-child{color:var(--ink-2)}
+.scroll-x{overflow-x:auto}
+
+/* contact */
+.contact{display:grid;grid-template-columns:1.1fr .9fr;gap:var(--gap);align-items:start}
+@media(max-width:900px){.contact{grid-template-columns:1fr}}
+.links{display:flex;flex-direction:column;gap:.6rem;margin-top:1.6rem}
+.links a{
+  display:flex;align-items:center;gap:.8rem;text-decoration:none;padding:.9rem 1.1rem;
+  border:1px solid var(--line);border-radius:14px;background:var(--surface);
+  transition:border-color .2s,transform .2s;
+}
+.links a:hover{border-color:var(--brand);transform:translateX(4px)}
+.links b{font-weight:600}
+.links small{color:var(--ink-3);display:block;font-size:.85rem}
+.other{display:grid;gap:.6rem;margin-top:1.6rem}
+.other a{
+  display:block;text-decoration:none;padding:1rem 1.2rem;border-radius:14px;
+  border:1px solid var(--line);background:var(--surface);transition:border-color .2s,transform .2s;
+}
+.other a:hover{border-color:var(--accent);transform:translateY(-2px)}
+.other b{display:block;font-family:Outfit;font-weight:600}
+.other small{color:var(--ink-3)}
+
+footer{border-top:1px solid var(--line);padding-block:2.4rem;color:var(--ink-3);font-size:.9rem}
+.foot{display:flex;flex-wrap:wrap;gap:1rem;justify-content:space-between;align-items:center}
+
+/* reveal on scroll */
+.rv{opacity:0;transform:translateY(22px);transition:opacity .7s ease,transform .7s ease}
+.rv.in{opacity:1;transform:none}
+@media(prefers-reduced-motion:reduce){.rv{opacity:1;transform:none;transition:none}}
+[data-en]{display:none}
+html[lang="en"] [data-kk]{display:none}
+html[lang="en"] [data-en]{display:revert}
+</style>
+</head>
+<body>
+
+<header class="nav">
+  <div class="wrap nav-in">
+    <a class="brand" href="#top">
+      <svg viewBox="0 0 64 64" aria-hidden="true">
+        <rect width="64" height="64" rx="17" fill="#10262B"/>
+        <circle cx="41" cy="25" r="6" fill="#F2A65A"/>
+        <path d="M11 45 L23 30 L31 38.5 L40.5 27 L53 45 Z" fill="#2E9E9B"/>
+        <path d="M10 45 H54" stroke="#FBF7F0" stroke-opacity=".5" stroke-width="2.6" stroke-linecap="round"/>
+        <g stroke="#F2A65A" stroke-width="3" stroke-linecap="round" fill="none">
+          <path d="M12 21 V14 H19"/><path d="M52 43 V50 H45"/>
+        </g>
+      </svg>
+      Snapar
+    </a>
+    <nav class="nav-links">
+      <a href="#how"><span data-kk>Қалай жұмыс істейді</span><span data-en>How it works</span></a>
+      <a href="#screens"><span data-kk>Экрандар</span><span data-en>Screens</span></a>
+      <a href="#tech"><span data-kk>Технология</span><span data-en>Tech</span></a>
+      <a href="#contact"><span data-kk>Байланыс</span><span data-en>Contact</span></a>
+    </nav>
+    <div class="nav-tools">
+      <button class="chip" id="lang" type="button" aria-label="Тілді ауыстыру">EN</button>
+      <button class="chip" id="theme" type="button" aria-label="Тақырыпты ауыстыру">☀︎</button>
+    </div>
+  </div>
+</header>
+
+<main id="top">
+
+<!-- ── hero ───────────────────────────────────────────────────────────── -->
+<section class="hero">
+  <div class="wrap hero-grid">
+    <div>
+      <span class="eyebrow">Native Android · Kotlin · Compose</span>
+      <h1>
+        <span data-kk>Қазақстан бойынша<br><span class="hl">сапарың</span> — бір қолданбада.</span>
+        <span data-en>Your Kazakhstan<br><span class="hl">journey</span> — in one app.</span>
+      </h1>
+      <p class="lede">
+        <span data-kk>Атауы екі сөзден: <b>snap</b> — фото, <b>сапар</b> — жол. Қосымша да сол екеуін
+          ұстайды: орын ашу мен бағыт құру бір жағында, түсірген суретің мен жинаған
+          прогресің екінші жағында.</span>
+        <span data-en>The name joins two words: <b>snap</b> — a photo, and <b>сапар</b> — a journey.
+          The app holds both: discovery and route-building on one side, the photos you take
+          and the progress you collect on the other.</span>
+      </p>
+      <div class="cta">
+        <a class="btn btn-primary" href="https://appetize.io/app/b_lexdwexkpy24ijt2gh24keuuwy" target="_blank" rel="noopener">
+          <span data-kk>Браузерден бірден ашу</span><span data-en>Run it in your browser</span> →
+        </a>
+        <a class="btn btn-ghost" href="https://github.com/mansurkenma54/snapar-android" target="_blank" rel="noopener">
+          <span data-kk>Бастапқы код</span><span data-en>Source code</span>
+        </a>
+      </div>
+      <p class="hero-note">
+        <span data-kk>Ештеңе орнатудың қажеті жоқ — Appetize виртуалды Pixel 7 (Android 13) береді.</span>
+        <span data-en>Nothing to install — Appetize boots a virtual Pixel 7 running Android 13.</span>
+      </p>
+    </div>
+    <div class="phone">
+      <img src="/discover.png" width="1080" height="2340"
+           alt="Snapar Discover экраны: іздеу жолы, категориялар және жақын орындар">
+    </div>
+  </div>
+</section>
+
+<!-- ── stats ──────────────────────────────────────────────────────────── -->
+<section style="padding-top:0">
+  <div class="wrap">
+    <div class="stats rv">
+      <div class="stat"><b>11</b><span data-kk>экран, толық жүзеге асырылған</span><span data-en>screens, fully built</span></div>
+      <div class="stat"><b>28</b><span data-kk>Kotlin файлы</span><span data-en>Kotlin source files</span></div>
+      <div class="stat"><b>8.0+</b><span data-kk>Android нұсқасы (min SDK 26)</span><span data-en>Android version (min SDK 26)</span></div>
+      <div class="stat"><b>7</b><span data-kk>күндік ауа райы болжамы</span><span data-en>day weather forecast</span></div>
+    </div>
+  </div>
+</section>
+
+<!-- ── how ────────────────────────────────────────────────────────────── -->
+<section id="how">
+  <div class="wrap">
+    <span class="eyebrow rv"><span data-kk>Қалай жұмыс істейді</span><span data-en>How it works</span></span>
+    <h2 class="rv" style="margin-top:1rem">
+      <span data-kk>Үш қадам — ашу, жүру, сақтау</span>
+      <span data-en>Three steps — discover, travel, keep</span>
+    </h2>
+    <div class="cards c-3">
+      <div class="card rv">
+        <div class="num">1</div>
+        <h3><span data-kk>Ашу</span><span data-en>Discover</span></h3>
+        <p>
+          <span data-kk>Discover экранында іздеу, категориялар (таулар, көлдер, этнотуризм) және
+            ұсыныстар. Әр орында қашықтық, маусым, бюджет және Open-Meteo арқылы келетін
+            нақты ауа райы тұрады.</span>
+          <span data-en>Search, categories (mountains, lakes, ethno-tourism) and suggestions.
+            Each place carries distance, season, budget and live weather from Open-Meteo.</span>
+        </p>
+      </div>
+      <div class="card rv">
+        <div class="num">2</div>
+        <h3><span data-kk>Жүру</span><span data-en>Travel</span></h3>
+        <p>
+          <span data-kk>Routes экранында карта мен бағыт карточкалары. AI Route Builder —
+            SAI ассистенті — Gemini арқылы бағыт құрады. Интернет жоқ жерде офлайн
+            жауап беретін резерв қосылады.</span>
+          <span data-en>A map and route cards. The AI Route Builder — the SAI assistant — plans
+            routes through Gemini, and falls back to offline answers where there is no signal.</span>
+        </p>
+      </div>
+      <div class="card rv">
+        <div class="num">3</div>
+        <h3><span data-kk>Сақтау</span><span data-en>Keep</span></h3>
+        <p>
+          <span data-kk>GeoSnap-қа түсірген суретің қауымдастық ағынына түседі, ал Passport
+            экранында Қазақстан картасы бойынша XP, статистика және жетістіктер
+            жиналады — сапар тарихқа айналады.</span>
+          <span data-en>Photos land in the GeoSnap community feed, while Passport collects XP,
+            statistics and achievements across a map of Kazakhstan — the trip becomes a record.</span>
+        </p>
+      </div>
+    </div>
+  </div>
+</section>
+
+<!-- ── screens ────────────────────────────────────────────────────────── -->
+<section id="screens" style="background:var(--bg-2)">
+  <div class="wrap">
+    <span class="eyebrow rv"><span data-kk>Не бар</span><span data-en>What is inside</span></span>
+    <h2 class="rv" style="margin-top:1rem">
+      <span data-kk>Он бір экран</span><span data-en>Eleven screens</span>
+    </h2>
+    <p class="lede rv" style="margin-top:1rem">
+      <span data-kk>MVP-де тізілген экрандардың бәрі жазылған — макет емес, жұмыс істейтін Compose коды.</span>
+      <span data-en>Every screen listed here is written — working Compose code, not a mock-up.</span>
+    </p>
+    <div class="screens rv">
+      <span class="screen"><b>Discover</b> — <span data-kk>іздеу, категория, ұсыныс</span><span data-en>search, categories</span></span>
+      <span class="screen"><b>Destination Detail</b> — <span data-kk>маусым, бюджет</span><span data-en>season, budget</span></span>
+      <span class="screen"><b>Routes</b> — <span data-kk>карта, бағыт</span><span data-en>map, routes</span></span>
+      <span class="screen"><b>AI Route Builder</b></span>
+      <span class="screen"><b>GeoSnap</b> — <span data-kk>қауымдастық ағыны</span><span data-en>community feed</span></span>
+      <span class="screen"><b>Passport</b> — <span data-kk>XP, карта, жетістік</span><span data-en>XP, map, achievements</span></span>
+      <span class="screen"><b>Profile</b> — <span data-kk>тіл, хабарлама</span><span data-en>language, notifications</span></span>
+      <span class="screen"><b>SAI</b> — <span data-kk>Gemini сұхбат</span><span data-en>Gemini chat</span></span>
+      <span class="screen"><b>Live Weather</b> — Open-Meteo</span>
+      <span class="screen"><b>Business mode</b></span>
+      <span class="screen"><b>Saved / Likes</b></span>
+    </div>
+  </div>
+</section>
+
+<!-- ── tech ───────────────────────────────────────────────────────────── -->
+<section id="tech">
+  <div class="wrap">
+    <span class="eyebrow rv"><span data-kk>Технология</span><span data-en>Technology</span></span>
+    <h2 class="rv" style="margin-top:1rem">
+      <span data-kk>Не қолданылған және неге</span><span data-en>What is used, and why</span>
+    </h2>
+    <div class="scroll-x">
+      <table class="tbl rv">
+        <thead><tr>
+          <th><span data-kk>Қабат</span><span data-en>Layer</span></th>
+          <th><span data-kk>Технология</span><span data-en>Technology</span></th>
+          <th><span data-kk>Неге</span><span data-en>Why</span></th>
+        </tr></thead>
+        <tbody>
+          <tr><td>UI</td><td>Jetpack Compose · Material 3</td>
+            <td><span data-kk>Декларативті UI, XML макет жоқ</span><span data-en>Declarative UI, no XML layouts</span></td></tr>
+          <tr><td><span data-kk>Тіл</span><span data-en>Language</span></td><td>Kotlin</td>
+            <td><span data-kk>Android-тың негізгі тілі, null-қауіпсіздігі</span><span data-en>Android-first, null safety</span></td></tr>
+          <tr><td><span data-kk>Суреттер</span><span data-en>Images</span></td><td>Coil</td>
+            <td><span data-kk>Compose-қа арналған жеңіл жүктеуші</span><span data-en>Lightweight loader built for Compose</span></td></tr>
+          <tr><td>Backend</td><td>Cloudflare Worker + D1</td>
+            <td><span data-kk>Gemini кілті серверде қалады — APK-ны кез келген адам ашып қарай алады</span><span data-en>The Gemini key stays server-side — anyone can open an APK</span></td></tr>
+          <tr><td>AI</td><td>Gemini</td>
+            <td><span data-kk>SAI ассистенті; кілт жоқта офлайн резерв</span><span data-en>The SAI assistant; offline fallback without a key</span></td></tr>
+          <tr><td><span data-kk>Ауа райы</span><span data-en>Weather</span></td><td>Open-Meteo</td>
+            <td><span data-kk>Тіркеусіз, кілтсіз тегін API</span><span data-en>Free API, no key or sign-up</span></td></tr>
+          <tr><td>Build</td><td>Gradle 8.10 · JDK 17 · SDK 35</td>
+            <td><span data-kk>CI-да lint + assembleDebug жүреді</span><span data-en>CI runs lint + assembleDebug</span></td></tr>
+        </tbody>
+      </table>
+    </div>
+  </div>
+</section>
+
+<!-- ── contact ────────────────────────────────────────────────────────── -->
+<section id="contact" style="background:var(--bg-2)">
+  <div class="wrap contact">
+    <div>
+      <span class="eyebrow rv"><span data-kk>Автор</span><span data-en>Author</span></span>
+      <h2 class="rv" style="margin-top:1rem">
+        <span data-kk>Сұрақ болса — жазыңыз</span><span data-en>Questions are welcome</span>
+      </h2>
+      <p class="lede rv" style="margin-top:1rem">
+        <span data-kk>Snapar — Қазақстанға бағытталған өнімдер сериясының бірі. Жоба ашық
+          бастапқы кодта, MIT лицензиясымен.</span>
+        <span data-en>Snapar is one of a series of products built for Kazakhstan. It is open
+          source under the MIT licence.</span>
+      </p>
+      <div class="links rv">
+        <a href="https://t.me/abilmansurk" target="_blank" rel="noopener">
+          <b>Telegram</b><small>@abilmansurk</small>
+        </a>
+        <a href="mailto:kenmamansur@gmail.com">
+          <b>Email</b><small>kenmamansur@gmail.com</small>
+        </a>
+        <a href="https://github.com/mansurkenma54" target="_blank" rel="noopener">
+          <b>GitHub</b><small>@mansurkenma54</small>
+        </a>
+      </div>
+    </div>
+    <div>
+      <span class="eyebrow rv"><span data-kk>Басқа жобалар</span><span data-en>Other projects</span></span>
+      <div class="other rv">
+        <a href="https://mektep-pulse.vercel.app" target="_blank" rel="noopener">
+          <b>MektepPulse</b>
+          <small><span data-kk>Мектептің бес рөлі бір жүйеде</span><span data-en>Five school roles, one system</span></small>
+        </a>
+        <a href="https://aiqyn-alpha.vercel.app" target="_blank" rel="noopener">
+          <b>AIQYN</b>
+          <small><span data-kk>Жол ақауын AI автоматты табады</span><span data-en>AI finds road defects automatically</span></small>
+        </a>
+        <a href="https://demeu-ehealth-mvp.vercel.app" target="_blank" rel="noopener">
+          <b>DEMEU</b>
+          <small><span data-kk>Ауылдағы пациент пен дәрігер арасындағы көпір</span><span data-en>A care layer for rural patients</span></small>
+        </a>
+      </div>
+    </div>
+  </div>
+</section>
+
+</main>
+
+<footer>
+  <div class="wrap foot">
+    <span>© 2026 mansurkenma54 · MIT</span>
+    <span>
+      <span data-kk>Kotlin · Jetpack Compose · Cloudflare Workers</span>
+      <span data-en>Kotlin · Jetpack Compose · Cloudflare Workers</span>
+    </span>
+  </div>
+</footer>
+
+<script>
+// Theme — remembers the visitor's choice, defaults to the system setting.
+(function(){
+  var root=document.documentElement, btn=document.getElementById('theme');
+  var saved=null;
+  try{ saved=localStorage.getItem('snapar-theme'); }catch(e){}
+  var dark = saved ? saved==='dark'
+    : !window.matchMedia||window.matchMedia('(prefers-color-scheme: dark)').matches;
+  apply(dark);
+  btn.addEventListener('click',function(){ apply(root.dataset.theme!=='dark'); });
+  function apply(isDark){
+    root.dataset.theme = isDark ? 'dark' : 'light';
+    btn.textContent = isDark ? '☀︎' : '☾';
+    try{ localStorage.setItem('snapar-theme', isDark?'dark':'light'); }catch(e){}
+  }
+})();
+
+// Language toggle — Kazakh is the default, English is one tap away.
+(function(){
+  var root=document.documentElement, btn=document.getElementById('lang');
+  var saved=null;
+  try{ saved=localStorage.getItem('snapar-lang'); }catch(e){}
+  apply(saved==='en');
+  btn.addEventListener('click',function(){ apply(root.lang!=='en'); });
+  function apply(isEn){
+    root.lang = isEn ? 'en' : 'kk';
+    btn.textContent = isEn ? 'ҚАЗ' : 'EN';
+  }
+})();
+
+// Reveal on scroll.
+(function(){
+  var items=document.querySelectorAll('.rv');
+  if(!('IntersectionObserver' in window)){ items.forEach(function(n){n.classList.add('in')}); return; }
+  var io=new IntersectionObserver(function(entries){
+    entries.forEach(function(e){ if(e.isIntersecting){ e.target.classList.add('in'); io.unobserve(e.target); } });
+  },{rootMargin:'0px 0px -12% 0px'});
+  items.forEach(function(n){ io.observe(n); });
+})();
+</script>
+</body>
+</html>

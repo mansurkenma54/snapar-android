@@ -1,0 +1,8 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="64" height="64" viewBox="0 0 64 64"><title>Snapar</title>
+    <rect width="64" height="64" rx="17" fill="#10262B"/>
+    <circle cx="41" cy="25" r="6" fill="#F2A65A"/>
+    <path d="M11 45 L23 30 L31 38.5 L40.5 27 L53 45 Z" fill="#2E9E9B" opacity=".95"/>
+    <path d="M10 45 H54" stroke="#FBF7F0" stroke-opacity=".5" stroke-width="2.6" stroke-linecap="round"/>
+    <g stroke="#F2A65A" stroke-width="3" stroke-linecap="round" fill="none">
+      <path d="M12 21 V14 H19"/><path d="M52 43 V50 H45"/>
+    </g></svg>
