@@ -1,0 +1,5 @@
+# https://snapar-rust.vercel.app
+User-agent: *
+Allow: /
+
+Sitemap: https://snapar-rust.vercel.app/sitemap.xml

@@ -1,0 +1,12 @@
+# local.properties үлгісі — осы файлды `local.properties` деп көшіріңіз.
+# Copy this file to `local.properties`. That file is gitignored on purpose.
+
+# Android SDK жолы — Android Studio әдетте өзі жазады.
+# sdk.dir=C\:\\Users\\<сіз>\\AppData\\Local\\Android\\Sdk
+
+# ── Snapar конфигурациясы (app/build.gradle.kts осы қасиеттерді оқиды) ──
+# Барлығы міндетті емес: бос болса қосымша офлайн деректермен жұмыс істейді.
+
+SNAPAR_SAI_BACKEND_URL=
+SNAPAR_API_BASE_URL=
+SNAPAR_GOOGLE_WEB_CLIENT_ID=
