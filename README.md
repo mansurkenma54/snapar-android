@@ -8,6 +8,8 @@
 
 <img src="docs/screenshots/discover-screen.png" alt="Snapar Discover screen" width="280">
 
+🏅 **Won an acceleration grant and an invitation to present at Digital Bridge.**
+
 ## What is inside
 
 - **Discover:** search, categories, and destination pages with season and budget
@@ -25,3 +27,7 @@
 Add `-PSNAPAR_SAI_BACKEND_URL=<your worker URL>` to connect the online assistant. The worker lives in `backend/sai-worker`.
 
 **Stack:** Kotlin, Jetpack Compose, Material 3, Cloudflare Workers. Android 8.0 or newer.
+
+## Team
+
+Abilmansur Arystanbay, development. [Karakat Akbayeva](https://karakat-portfolio.vercel.app), UI/UX design.
