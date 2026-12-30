@@ -1,83 +1,27 @@
-# Snapar Android
+<img src="docs/brand/logo.svg" width="72" alt="Snapar logo">
 
-Қазақстанға бағытталған AI travel guide қолданбасының native Android MVP нұсқасы.
+# Snapar
 
-## Скриншот
+**Travelling Kazakhstan in one native Android app:** discovery, routes, a photo feed and a travel passport.
 
-<img src="docs/screenshots/discover-screen.png" alt="Snapar Discover screen" width="320" />
+[Run it in the browser](https://appetize.io/app/b_lexdwexkpy24ijt2gh24keuuwy) | [Website](https://snapar-rust.vercel.app) | [Documentation in Kazakh](README.kk.md)
 
-## Жүктемей-ақ тексеру (браузерде ашу)
+<img src="docs/screenshots/discover-screen.png" alt="Snapar Discover screen" width="280">
 
-**[Try it live on Appetize.io →](https://appetize.io/app/b_lexdwexkpy24ijt2gh24keuuwy)**
+## What is inside
 
-Сілтемені ашыңыз, "Tap to Start" басыңыз — қосымша браузерде виртуалды Android телефонда (Pixel 7, Android 13) тікелей іске қосылады. Ешнәрсе орнатудың қажеті жоқ.
+- **Discover:** search, categories, and destination pages with season and budget
+- **Routes:** map, route cards and an AI route builder
+- **GeoSnap:** community photo feed
+- **Passport:** XP, a map of Kazakhstan and achievements
+- **SAI assistant:** Gemini behind a Cloudflare Worker, so the API key never ships in the app. Without a connection it switches to an offline planner
 
-## Технология
+## Build it
 
-- Kotlin
-- Jetpack Compose + Material 3
-- Coil
-- Android SDK 35
-- Min SDK 26
-
-## MVP экрандары
-
-- Discover: іздеу, категориялар, ұсыныстар, лайк және сақтау
-- Destination Detail: толық ақпарат, маусым, бюджет, SAI әрекеті
-- Routes: карта, бағыт карточкалары, AI Route Builder
-- GeoSnap: community feed және телефоннан фото таңдау
-- Passport: XP, Қазақстан картасы, статистика және жетістіктер
-- Profile: статистика, тіл/хабарлама баптаулары, бизнес режим
-- SAI: Gemini арқылы жұмыс істейтін нақты AI сұхбаттасу (Cloudflare Worker backend) + офлайн fallback
-- Live Weather: Open-Meteo арқылы нақты уақыттағы ауа райы және 7 күндік болжам
-
-## Іске қосу
-
-Жобаны Android Studio арқылы ашыңыз:
-
-```text
-C:\Users\Lenovo\OneDrive\Desktop\travel\snapar-android
+```bash
+./gradlew :app:assembleDebug
 ```
 
-Немесе PowerShell арқылы:
+Add `-PSNAPAR_SAI_BACKEND_URL=<your worker URL>` to connect the online assistant. The worker lives in `backend/sai-worker`.
 
-```powershell
-.\gradlew.bat :app:assembleDebug
-```
-
-Debug APK:
-
-```text
-artifacts\Snapar-debug.apk
-```
-
-Телефон USB debugging арқылы қосылғанда:
-
-```powershell
-C:\Users\Lenovo\AppData\Local\Android\Sdk\platform-tools\adb.exe install -r artifacts\Snapar-debug.apk
-```
-
-Толық өнімдік жоспар: [docs/IMPLEMENTATION_PLAN.md](docs/IMPLEMENTATION_PLAN.md)
-
-## Cloud SAI (Gemini)
-
-Қосымша API кілтін APK ішіне сақтамайды. Нақты LLM кілті `backend/sai-worker` ішіндегі
-Cloudflare Worker-де (Cloudflare secret ретінде) тұрады, ал Android тек соның қауіпсіз
-HTTPS endpoint-іне сұраныс жібереді:
-
-```powershell
-.\gradlew.bat :app:assembleDebug -PSNAPAR_SAI_BACKEND_URL=https://snapar-sai.snapar.workers.dev
-```
-
-Endpoint `POST {"message":"...","language":"kk","app":"Snapar"}` қабылдап, Gemini-ден
-алынған `{"reply":"..."}` қайтарады. URL берілмесе немесе Worker қолжетімсіз болса, SAI
-автоматты түрде толық офлайн жоспарлаушыға көшеді (`SaiRepository.kt`).
-
-Worker-ды өз алдыңызша қайта деплой ету:
-
-```powershell
-cd backend\sai-worker
-npx wrangler login
-npx wrangler secret put GEMINI_API_KEY
-npx wrangler deploy
-```
+**Stack:** Kotlin, Jetpack Compose, Material 3, Cloudflare Workers. Android 8.0 or newer.
